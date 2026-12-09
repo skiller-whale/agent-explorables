@@ -14,3 +14,5 @@ modules/productivity/task-mapping-skill.html
 modules/productivity/interview-first.html
 modules/memory/agent-memory.html
 modules/memory/false-memories.html
+modules/refactoring-and-migrating/airbnb.html
+modules/refactoring-and-migrating/uber.html

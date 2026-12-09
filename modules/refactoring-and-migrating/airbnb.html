@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Airbnb · React test migration</title>
+  <link rel="stylesheet" href="../specs-and-plans/conversation.css">
+  <link rel="stylesheet" href="walkthrough.css">
+  <script src="walkthrough.js" defer></script>
+</head>
+<body>
+<div class="walkthrough">
+  <header>
+    <div>
+      <h1>Airbnb · React test migration</h1>
+      <p class="subject"><code>PayButton.test.tsx</code> · Illustrative run</p>
+    </div>
+    <nav aria-label="Step navigation">
+      <button id="overview" type="button">Overview</button>
+      <button id="back" aria-label="Previous step" title="Previous step (←)">←</button>
+      <button id="next" aria-label="Next step" title="Next step (→)">Start →</button>
+      <span id="where" aria-live="polite"></span>
+    </nav>
+  </header>
+  <main class="canvas" aria-label="Workflow map">
+    <svg class="connections" aria-hidden="true">
+      <defs>
+        <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M1 1 L7 4 L1 7" fill="none" stroke="#8995a5" stroke-width="1.5"/>
+        </marker>
+      </defs>
+      <g class="wires"></g>
+    </svg>
+    <section class="phase" aria-label="Preparation and migration">
+      <h2 class="phase-name">Preparation and migration</h2>
+      <div class="lane">
+        <details class="node">
+          <summary>
+            <span class="step-name">Original Enzyme test</span>
+            <span class="actor">Migration runner</span>
+          </summary>
+          <div class="example">
+            <p>The runner selects <code>PayButton.test.tsx</code>. Its Enzyme test checks that Pay is disabled when the customer has no payment method.</p>
+            <figure>
+              <figcaption>PayButton.test.tsx · Enzyme</figcaption>
+              <pre><code><span class="t-fn">it</span>(<span class="t-s">'disables Pay when no payment method is selected'</span>, () =&gt; {
+  <span class="t-k">const</span> wrapper = <span class="t-fn">shallow</span>(&lt;<span class="t-fn">PayButton</span> <span class="t-d">paymentMethod</span>={<span class="t-k">null</span>} /&gt;);
+  <span class="t-fn">expect</span>(wrapper.<span class="t-fn">find</span>(<span class="t-s">'button'</span>).<span class="t-fn">prop</span>(<span class="t-s">'disabled'</span>)).<span class="t-fn">toBe</span>(<span class="t-k">true</span>);
+});</code></pre>
+            </figure>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Migration prompt</span>
+            <span class="actor">Migration runner</span>
+          </summary>
+          <div class="example">
+            <figure>
+              <figcaption>Abridged prompt</figcaption>
+              <pre><code>Rewrite PayButton.test.tsx using React Testing Library.
+Find the button by role and accessible name. Keep the assertion
+that Pay is disabled when no payment method is selected.
+
+<span class="t-h">## Test to migrate · PayButton.test.tsx</span>
+<span class="t-k">const</span> wrapper = <span class="t-fn">shallow</span>(&lt;<span class="t-fn">PayButton</span> <span class="t-d">paymentMethod</span>={<span class="t-k">null</span>} /&gt;);
+<span class="t-fn">expect</span>(wrapper.<span class="t-fn">find</span>(<span class="t-s">'button'</span>).<span class="t-fn">prop</span>(<span class="t-s">'disabled'</span>)).<span class="t-fn">toBe</span>(<span class="t-k">true</span>);
+
+<span class="t-h">## Component · PayButton.tsx</span>
+<span class="t-k">return</span> &lt;<span class="t-fn">button</span> <span class="t-d">disabled</span>={!paymentMethod}&gt;<mark>Pay</mark>&lt;/<span class="t-fn">button</span>&gt;;
+
+<span class="t-h">## Nearby RTL example · CancelButton.test.tsx</span>
+<span class="t-fn">render</span>(&lt;<span class="t-fn">CancelButton</span> /&gt;);
+<span class="t-k">const</span> cancel = screen.<span class="t-fn">getByRole</span>(<span class="t-s">'button'</span>, { name: <span class="t-s">'Cancel'</span> });</code></pre>
+            </figure>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">First RTL draft</span>
+            <span class="actor">Model</span>
+          </summary>
+          <div class="example">
+            <figure>
+              <figcaption>PayButton.test.tsx · First attempt</figcaption>
+              <pre><code><span class="t-fn">it</span>(<span class="t-s">'disables Pay when no payment method is selected'</span>, () =&gt; {
+  <span class="t-fn">render</span>(&lt;<span class="t-fn">PayButton</span> <span class="t-d">paymentMethod</span>={<span class="t-k">null</span>} /&gt;);
+  <span class="t-k">const</span> pay = screen.<span class="t-fn">getByRole</span>(<span class="t-s">'button'</span>, { name: <mark><span class="t-s">'Pay now'</span></mark> });
+  <span class="t-fn">expect</span>(pay).<span class="t-fn">toBeDisabled</span>();
+});</code></pre>
+            </figure>
+          </div>
+        </details>
+      </div>
+    </section>
+    <section class="phase" aria-label="Validation and repair">
+      <h2 class="phase-name">Validation and repair</h2>
+      <div class="lane">
+        <details class="node">
+          <summary>
+            <span class="step-name">Jest failure</span>
+            <span class="actor">Jest</span>
+          </summary>
+          <div class="example">
+            <figure>
+              <figcaption>Jest · Attempt 1 · Output excerpt</figcaption>
+              <pre><code><b class="fail">FAIL</b>  disables Pay when no payment method is selected
+
+Unable to find a button named "Pay now".
+
+Available role: button
+Name: "Pay"
+&lt;<span class="t-fn">button</span> <span class="t-d">disabled</span>&gt;Pay&lt;/<span class="t-fn">button</span>&gt;</code></pre>
+            </figure>
+            <p class="note">The test looks for “Pay now”, but the rendered button is named “Pay”. The lookup throws before Jest can check whether the button is disabled.</p>
+          </div>
+        </details>
+        <details class="node" id="repair-query">
+          <summary>
+            <span class="step-name">Query repair</span>
+            <span class="actor">Runner → model</span>
+          </summary>
+          <div class="example">
+            <p>The runner sends the current test and the Jest error back to the model, which corrects the button name.</p>
+            <figure>
+              <figcaption>PayButton.test.tsx · Retry diff</figcaption>
+              <pre class="diff"><code><span class="line del">- <span class="t-k">const</span> pay = screen.<span class="t-fn">getByRole</span>(<span class="t-s">'button'</span>, { name: <span class="t-s">'Pay now'</span> });</span>
+<span class="line add">+ <span class="t-k">const</span> pay = screen.<span class="t-fn">getByRole</span>(<span class="t-s">'button'</span>, { name: <span class="t-s">'Pay'</span> });</span>
+<span class="line">  <span class="t-fn">expect</span>(pay).<span class="t-fn">toBeDisabled</span>();</span></code></pre>
+            </figure>
+          </div>
+        </details>
+        <details class="node" data-retry="repair-query" data-condition="If Jest fails again">
+          <summary>
+            <span class="step-name">Jest rerun</span>
+            <span class="actor">Jest</span>
+          </summary>
+          <div class="example">
+            <figure>
+              <figcaption>Jest · Attempt 2</figcaption>
+              <pre><code><b class="pass">PASS</b>  disables Pay when no payment method is selected
+
+1 passed · 0 failed · 0 skipped</code></pre>
+            </figure>
+            <p class="note">A passing test moves on to lint and type checks. If Jest fails again, the runner retries until it reaches the configured limit.</p>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Final validation</span>
+            <span class="actor">ESLint → TypeScript → migration runner</span>
+          </summary>
+          <div class="example">
+            <figure>
+              <figcaption>PayButton.test.tsx · Final RTL test</figcaption>
+              <pre><code><span class="t-fn">it</span>(<span class="t-s">'disables Pay when no payment method is selected'</span>, () =&gt; {
+  <span class="t-fn">render</span>(&lt;<span class="t-fn">PayButton</span> <span class="t-d">paymentMethod</span>={<span class="t-k">null</span>} /&gt;);
+  <span class="t-k">const</span> pay = screen.<span class="t-fn">getByRole</span>(<span class="t-s">'button'</span>, { name: <span class="t-s">'Pay'</span> });
+  <mark><span class="t-fn">expect</span>(pay).<span class="t-fn">toBeDisabled</span>();</mark>
+});</code></pre>
+            </figure>
+            <figure>
+              <figcaption>Per-file migration status</figcaption>
+              <pre><code>Jest             1 passed · 0 skipped
+ESLint --fix     Clean
+TypeScript       Passed
+File status      <b class="pass">Complete</b></code></pre>
+            </figure>
+            <p class="note">Each file carries its own status. Another file stuck at Jest can be retried independently.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a class="next-link" href="uber.html">Uber flag cleanup →</a>
+    <a class="source" href="https://airbnb.tech/infrastructure/accelerating-large-scale-test-migration-with-llms/">Airbnb Engineering case study ↗</a>
+  </footer>
+</div>
+</body>
+</html>

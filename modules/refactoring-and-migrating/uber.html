@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uber · Feature flag cleanup</title>
+  <link rel="stylesheet" href="../specs-and-plans/conversation.css">
+  <link rel="stylesheet" href="walkthrough.css">
+  <script src="walkthrough.js" defer></script>
+</head>
+<body>
+<div class="walkthrough">
+  <header>
+    <div>
+      <h1>Uber · Feature flag cleanup</h1>
+      <p class="subject"><code>use_new_processor</code> · Illustrative run</p>
+    </div>
+    <nav aria-label="Step navigation">
+      <button id="overview" type="button">Overview</button>
+      <button id="back" aria-label="Previous step" title="Previous step (←)">←</button>
+      <button id="next" aria-label="Next step" title="Next step (→)">Start →</button>
+      <span id="where" aria-live="polite"></span>
+    </nav>
+  </header>
+  <main class="canvas" aria-label="Workflow map">
+    <svg class="connections" aria-hidden="true">
+      <defs>
+        <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M1 1 L7 4 L1 7" fill="none" stroke="#8995a5" stroke-width="1.5"/>
+        </marker>
+        <marker id="failure-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M1 1 L7 4 L1 7" fill="none" stroke="#ed9696" stroke-width="1.5"/>
+        </marker>
+      </defs>
+      <g class="wires"></g>
+    </svg>
+    <section class="phase" aria-label="Flag selection and removal">
+      <h2 class="phase-name">Flag selection and removal</h2>
+      <div class="lane">
+        <details class="node">
+          <summary>
+            <span class="step-name">Flag rollout</span>
+            <span class="actor">Flipr → AutoClean</span>
+          </summary>
+          <div class="example">
+            <p>AutoClean starts with the flag service. Its cleanup job identifies one switch ready to retire and the value to preserve throughout the code.</p>
+            <figure>
+              <figcaption>Flipr · Rollout record</figcaption>
+              <dl class="record">
+                <dt>Flag</dt><dd><code>use_new_processor</code></dd>
+                <dt>Rollout</dt><dd>Permanently enabled</dd>
+                <dt>Cleanup value</dt><dd><code><mark><span class="t-k">True</span></mark></code></dd>
+              </dl>
+            </figure>
+            <!-- <p class="note">The permanent rollout lets the agent replace the flag lookup in checkout with <code>True</code>.</p> -->
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Find Call Sites</span>
+            <span class="actor">Cleanup agent</span>
+          </summary>
+          <div class="example">
+            <!-- <p>The flag name leads to checkout. Following references to <code>process_order</code> turns up a second caller with a local alias.</p> -->
+            <p>The Agent finds where the flag is used in code, including where it's a constant.</p>
+            <figure>
+              <figcaption>orders.py · Search results and enclosing functions</figcaption>
+              <pre><code><span class="t-k">def</span> <span class="t-fn">checkout</span>(order):
+    <span class="t-k">return</span> process_order(order, <mark>flags.is_enabled(<span class="t-s">"use_new_processor"</span>)</mark>)
+
+<span class="t-k">def</span> <span class="t-fn">retry_failed_orders</span>(orders):
+    use_new = <span class="t-k">True</span>
+    <span class="t-k">for</span> order <span class="t-k">in</span> orders:
+        process_order(order, <mark>use_new</mark>)
+
+<span class="t-k">def</span> <span class="t-fn">process_order</span>(order, use_new_processor):
+    <span class="t-k">if</span> use_new_processor:
+        <span class="t-k">return</span> new_processor.process(order)
+    <span class="t-k">else</span>:
+        <span class="t-k">return</span> old_processor.process(order)</code></pre>
+            </figure>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Flag value inlining</span>
+            <span class="actor">Cleanup agent</span>
+          </summary>
+          <div class="example">
+            <p>The Agent inlines <code>True</code> everywhere.</p>
+            <figure>
+              <figcaption>orders.py · Call-site diff</figcaption>
+              <pre class="diff"><code><span class="line">  <span class="t-k">def</span> <span class="t-fn">checkout</span>(order):</span>
+<span class="line del">-     <span class="t-k">return</span> process_order(order, flags.is_enabled(<span class="t-s">"use_new_processor"</span>))</span>
+<span class="line add">+     <span class="t-k">return</span> process_order(order, <span class="t-k">True</span>)</span>
+<span class="line"></span>
+<span class="line">  <span class="t-k">def</span> <span class="t-fn">retry_failed_orders</span>(orders):</span>
+<span class="line del">-     use_new = <span class="t-k">True</span></span>
+<span class="line">      <span class="t-k">for</span> order <span class="t-k">in</span> orders:</span>
+<span class="line del">-         process_order(order, use_new)</span>
+<span class="line add">+         process_order(order, <span class="t-k">True</span>)</span></code></pre>
+            </figure>
+            <p class="note">Both callers now pass <code>True</code>, so the agent can remove the flag parameter from <code>process_order</code>.</p>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Parameter removal</span>
+            <span class="actor">Cleanup agent</span>
+          </summary>
+          <div class="example">
+            <p>The agent updates both callers. The old processor is now in the unreachable <code>else</code> branch.</p>
+            <figure>
+              <figcaption>orders.py · Signature and calls</figcaption>
+              <pre class="diff"><code><span class="line del">- <span class="t-k">def</span> <span class="t-fn">process_order</span>(order, use_new_processor):</span>
+<span class="line del">-     <span class="t-k">if</span> use_new_processor:</span>
+<span class="line add">+ <span class="t-k">def</span> <span class="t-fn">process_order</span>(order):</span>
+<span class="line add">+     <span class="t-k">if</span> <span class="t-k">True</span>:</span>
+<span class="line">          <span class="t-k">return</span> new_processor.process(order)</span>
+<span class="line">      <span class="t-k">else</span>:</span>
+<span class="line">          <span class="t-k">return</span> old_processor.process(order)</span>
+<span class="line">  <span class="t-k">def</span> <span class="t-fn">checkout</span>(order):</span>
+<span class="line del">-     <span class="t-k">return</span> process_order(order, <span class="t-k">True</span>)</span>
+<span class="line add">+     <span class="t-k">return</span> process_order(order)</span>
+<span class="line">  <span class="t-c"># inside the retry loop</span></span>
+<span class="line del">- process_order(order, <span class="t-k">True</span>)</span>
+<span class="line add">+ process_order(order)</span></code></pre>
+            </figure>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Branch simplification</span>
+            <span class="actor">PolyglotPiranha via MCP</span>
+          </summary>
+          <div class="example">
+            <p>The agent calls PolyglotPiranha through MCP to simplify <code>if True</code> and remove the unreachable branch.</p>
+            <figure>
+              <figcaption>orders.py · Deterministic rewrite</figcaption>
+              <pre class="diff"><code><span class="line">  <span class="t-k">def</span> <span class="t-fn">process_order</span>(order):</span>
+<span class="line del">-     <span class="t-k">if</span> <span class="t-k">True</span>:</span>
+<span class="line del">-         <span class="t-k">return</span> new_processor.process(order)</span>
+<span class="line del">-     <span class="t-k">else</span>:</span>
+<span class="line del">-         <span class="t-k">return</span> old_processor.process(order)</span>
+<span class="line add">+     <span class="t-k">return</span> new_processor.process(order)</span></code></pre>
+            </figure>
+          </div>
+        </details>
+      </div>
+    </section>
+    <section class="phase" aria-label="Validation and review">
+      <h2 class="phase-name">Validation and review</h2>
+      <div class="lane">
+        <details class="node">
+          <summary>
+            <span class="step-name">CI failure</span>
+            <span class="actor">Continuous integration</span>
+          </summary>
+          <div class="example">
+            <p>A repository-wide check looks at the flag defaults, the application code and AutoClean's diff.</p>
+            <figure>
+              <figcaption>CI · First run</figcaption>
+              <pre><code><b class="pass">PASS</b>  Order routing tests
+<b class="fail">FAIL</b>  Flag defaults
+
+config/flag_defaults.yaml
+  Unused default for use_new_processor</code></pre>
+            </figure>
+            <p class="note">The error identifies a configuration entry for removal.</p>
+          </div>
+        </details>
+        <details class="node" id="repair-ci" data-retry="repair-ci" data-condition="Retries left">
+          <summary>
+            <span class="step-name">CI repair and rerun</span>
+            <span class="actor">Rule-based fixer → CI</span>
+          </summary>
+          <div class="example">
+            <figure>
+              <figcaption>config/flag_defaults.yaml · Fixer diff</figcaption>
+              <pre class="diff"><code><span class="line del">- <span class="t-fn">use_new_processor</span>: <span class="t-k">false</span></span></code></pre>
+            </figure>
+            <figure>
+              <figcaption>CI · Second run</figcaption>
+              <pre><code><b class="pass">PASS</b>  Order routing tests
+<b class="pass">PASS</b>  Flag defaults</code></pre>
+            </figure>
+            <p class="note">This is a simple auto-fix (no need for LLMs). Other errors may go to an Agent for fixing.</p>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Static checks</span>
+            <span class="actor">Static analysis</span>
+          </summary>
+          <div class="example">
+            <p>First review pass is static.</p>
+            <figure>
+              <figcaption>orders.py · Static validation</figcaption>
+              <pre><code><span class="t-k">def</span> <span class="t-fn">process_order</span>(order):
+    <span class="t-k">return</span> new_processor.process(order)
+
+<b class="pass">PASS</b>  No constant conditional
+<b class="pass">PASS</b>  No always-true wrapper
+<b class="pass">PASS</b>  No remaining legacy branch</code></pre>
+            </figure>
+            <p class="note">A failed static check blocks the diff before CodeCourt. Uber leaves the next action unspecified.</p>
+          </div>
+        </details>
+        <details class="node" id="codecourt">
+          <summary>
+            <span class="step-name">CodeCourt review (LLMs)</span>
+            <span class="actor">CodeCourt</span>
+          </summary>
+          <div class="example">
+            <p>If static checks pass, four Agents act as reviewers and check the same diff in parallel.</p>
+            <figure>
+              <figcaption>CodeCourt · Verdicts on this cleanup</figcaption>
+              <dl class="record verdicts">
+                <dt>Additions</dt><dd><b class="pass">Pass</b> · Only removes or simplifies code.</dd>
+                <dt>Semantics</dt><dd><b class="pass">Pass</b> · Checkout and retries still use the new processor.</dd>
+                <dt>Scope</dt><dd><b class="pass">Pass</b> · Only the requested flag is retired.</dd>
+                <dt>Agent artifacts</dt><dd><b class="pass">Pass</b> · No scratch notes in the diff.</dd>
+              </dl>
+            </figure>
+            <p class="note">AutoClean sends the diff to the owner only if all four reviewers approve it.</p>
+          </div>
+        </details>
+        <details class="node">
+          <summary>
+            <span class="step-name">Owner review</span>
+            <span class="actor">Owning team</span>
+          </summary>
+          <div class="example">
+            <figure>
+              <figcaption>orders.py · Ready for human review</figcaption>
+              <pre><code><span class="t-k">def</span> <span class="t-fn">process_order</span>(order):
+    <span class="t-k">return</span> new_processor.process(order)
+
+<span class="t-k">def</span> <span class="t-fn">checkout</span>(order):
+    <span class="t-k">return</span> process_order(order)
+
+<span class="t-k">def</span> <span class="t-fn">retry_failed_orders</span>(orders):
+    <span class="t-k">for</span> order <span class="t-k">in</span> orders:
+        process_order(order)</code></pre>
+            </figure>
+            <!-- <p class="note">The owner can now judge whether this is the right time to retire the switch. Both entry points preserve the rolled-out behaviour, and CI, static checks and CodeCourt have passed.</p> -->
+          </div>
+        </details>
+      </div>
+      <ul class="failure-outcomes" aria-label="Failure outcomes">
+        <li data-from="codecourt"><strong>Abandonment</strong><span>CodeCourt reviewer rejects the diff</span></li>
+        <li data-from="repair-ci"><strong>Abandonment</strong><span>CI retries exhausted</span></li>
+      </ul>
+    </section>
+  </main>
+  <footer>
+    <a class="next-link" href="airbnb.html">← Airbnb test migration</a>
+    <a class="source" href="https://www.uber.com/us/en/blog/ai-code-cleanup/">Uber Engineering case study ↗</a>
+  </footer>
+</div>
+</body>
+</html>
