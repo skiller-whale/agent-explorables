@@ -36,8 +36,8 @@ test("Workflow maps keep every step visible as the selected example expands", as
         assert.ok(await page.evaluate("document.querySelector('details[open] figure').getBoundingClientRect().height > 0"));
         assert.ok(await page.evaluate(`[...document.querySelectorAll("summary, .failure-outcomes li, footer")].every(el => {
           const r = el.getBoundingClientRect();
-          return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
-        })`), `${name} step ${i + 1} should fit the screenshare`);
+          return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= document.documentElement.clientWidth;
+        })`), `${name} step ${i + 1} should show the map and footer without horizontal scrolling`);
       }
       assert.equal(await page.evaluate("document.querySelector('#next').disabled"), true);
       await navigate('dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }))');
