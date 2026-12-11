@@ -27,7 +27,7 @@ The repo the runs used is the one on the page: `v0` in `plan-mode.js` is the sta
 
 ## OpenSpec
 
-`openspec.html` takes the plan-mode page's two prompts through `/opsx:explore`, `/opsx:propose`, `/opsx:apply` and `/opsx:archive`.
+`openspec.html` takes the plan-mode page's two prompts through `/openspec-explore`, `/openspec-propose`, `/openspec-apply-change` and `/openspec-archive-change`.
 
 ### The runs
 
@@ -44,6 +44,7 @@ Headless Claude Code runs (`claude -p`, Sonnet 5.5, auto mode, OpenSpec's defaul
 
 ### Simplifications
 
+- **The command names.** The runs used OpenSpec 1.x's `/opsx:` commands. OpenSpec 2.0 (11 November 2026) replaced them with skills, such as `/openspec-propose`, and its release notes say the workflows haven't changed. The page shows the 2.x names, so `/opsx:propose` in the table below is `/openspec-propose` on the page.
 - **The answers.** The runs answered explore's question with "Go with your recommendations." on the propose command. The page has the developer answer "A." and "B." in the conversation, then send a bare `/opsx:propose`. Claude's replies to "A." and "B." are written for the page.
 - **Claude's words are shortened.** The real explore replies also sketched the booking flow and listed smaller open questions. The page keeps only the blocking question, worded as close to the runs as space allows.
 - **The OpenSpec files are simplified** so they read at a glance. They keep the real structure (proposal Why/What Changes/Capabilities, spec requirements with SHALL and scenarios, design decisions, numbered tasks) with fewer requirements and scenarios than the runs wrote. The runs' specs also had a "failed charge" requirement, left out here.
