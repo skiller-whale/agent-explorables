@@ -55,7 +55,7 @@
 
 /* close up: the calls to the model, like the agent's conversation on the other pages */
 /* the page scrolls the calls itself, so a note stays on what it points at */
-#calls #chat { font: 13px/1.5 var(--mono); display: flex; flex-direction: column; gap: 6px; padding: 0; flex: 1; justify-content: flex-start; overflow: hidden; }
+#calls #chat { font: 13px/1.5 var(--mono); display: flex; flex-direction: column; gap: 6px; padding: 0; flex: 1; justify-content: flex-start; overflow: hidden; position: relative; }
 #calls .ln { font-size: 12px; }
 #calls .ln .dim { color: var(--dim); }
 #calls .ln.call { color: var(--dim); font: 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; display: flex; gap: 8px; align-items: center; margin-top: 4px; }

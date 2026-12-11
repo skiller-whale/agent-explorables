@@ -489,7 +489,9 @@ function panels(at) {
   const chunk = s.chunk ? term.querySelector(`#${s.chunk}`) : null;
   chunk?.classList.add("hl");
   const newest = chunk ?? [...term.querySelectorAll(".ln.call")].pop();
-  term.scrollTop = newest instanceof HTMLElement ? newest.getBoundingClientRect().top - term.getBoundingClientRect().top + term.scrollTop - 8 : 0;
+  // offsetTop is in the page's own pixels; a bounding rect is in the screen's, which differ when the stage
+  // is scaled to fit a window bigger or smaller than 1280x720
+  term.scrollTop = newest instanceof HTMLElement ? newest.offsetTop - 8 : 0;
 }
 
 /** @type {Script} */
