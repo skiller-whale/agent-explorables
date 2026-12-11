@@ -3,7 +3,7 @@
 // served. Exports startServer() so smoke.mjs can reuse it; only auto-starts as the CLI.
 
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import { join, resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -49,6 +49,7 @@ function resolvePath(root, urlPath) {
  */
 async function handleRequest(root, req, res) {
   res.setHeader("Cache-Control", "no-store");
+  if ((req.url ?? "").startsWith("/__notes")) return notes(root, req, res);
 
   const requested = resolvePath(root, req.url ?? "/");
   if (!requested) {
@@ -78,6 +79,40 @@ async function handleRequest(root, req, res) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Not found");
   }
+}
+
+/**
+ * The author's edits to a page's notes, typed into the page in edit mode (?edit) and saved here, one JSON file
+ * per page under note-edits/ (not committed), for Claude to fold into the page's script. GET
+ * /__notes?page=<path> reads them; POST /__notes with { page, step, title, original, html } saves one.
+ * @param {string} root
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ */
+async function notes(root, req, res) {
+  const dir = join(root, "note-edits");
+  /** @param {string} page */
+  const fileFor = (page) => join(dir, `${page.replace(/^\/+/, "").replace(/[^\w.-]+/g, "__")}.json`);
+  /** @param {string} page */
+  const load = async (page) => { try { return JSON.parse(await readFile(fileFor(page), "utf8")); } catch { return {}; } };
+  const json = (/** @type {number} */ code, /** @type {unknown} */ body) => {
+    res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(body));
+  };
+  if (req.method === "GET") {
+    const page = new URL(req.url ?? "", "http://x").searchParams.get("page");
+    return page ? json(200, await load(page)) : json(400, { error: "no page" });
+  }
+  if (req.method !== "POST") return json(405, { error: "GET or POST" });
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const { page, step, title, original, html } = JSON.parse(body);
+  if (typeof page !== "string" || !Number.isInteger(step) || typeof html !== "string") return json(400, { error: "bad edit" });
+  const all = await load(page);
+  all[step] = { title, original, html, saved: new Date().toISOString() };
+  await mkdir(dir, { recursive: true });
+  await writeFile(fileFor(page), JSON.stringify(all, null, 2) + "\n");
+  return json(200, { ok: true });
 }
 
 /**

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>Sketch: refine</title><link rel="stylesheet" href="migration.css"></head>
+<body><div id="fit"><div id="stage">
+<header><h1>Migration explainer: <span>After the first run</span></h1><div id="acts"><div class="act now"><div class="dots"><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot now"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button></div></div></div></header>
+
+<div id="main" style="grid-template-columns: 360px 1fr 330px">
+ <section class="panel"><span class="label">Failed files, by error</span>
+  <div class="group sel"><span class="n">212</span><span class="t">Jest</span> Unable to find role "button" with name …</div>
+  <div class="group"><span class="n">146</span><span class="t">Jest</span> not wrapped in act(…)</div>
+  <div class="group"><span class="n">97</span><span class="t">Jest</span> Cannot read properties of undefined (store)</div>
+  <div class="group"><span class="n">81</span><span class="t">TypeScript</span> mock is missing props</div>
+  <div class="group"><span class="n">…</span>and 344 more files, in smaller groups</div>
+  <div style="margin-top:auto"><div class="label" style="margin-bottom:6px">Complete</div><div class="bar"><i style="width:75%"></i></div>
+   <div class="summary" style="margin-top:6px"><span><b>75%</b> after the first run</span></div></div>
+ </section>
+ <section class="panel"><div class="loop"><div class="st done">Run</div><div class="st done">Sample</div><div class="st now">Tune</div><div class="st">Try the sample</div><div class="st">Sweep</div></div>
+  <span class="label" style="margin-top:6px">The prompt's guidelines</span>
+  <div class="diff">When the test finds an element by its text or name, copy the
+text from COMPONENT SOURCE exactly. Don't add words.
+<span class="a">+ If the component's text comes from a translation key, look the</span><span class="a">+ key up in IMPORTS and use its English text.</span></div>
+  <span class="label" style="margin-top:6px">The script</span>
+  <div class="diff"><span class="d">- imports = files_imported_by(component)</span><span class="a">+ imports = files_imported_by(component) + translations(component)</span></div>
+ </section>
+ <section class="panel"><span class="label">The sample · 8 files</span>
+  <div class="runs">
+   <div class="r"><span>checkout/CheckoutForm.test.tsx</span><span class="bad">✕ Jest</span></div>
+   <div class="r"><span>search/DatePicker.test.tsx</span><span class="bad">✕ Jest</span></div>
+   <div class="r"><span>search/FilterChip.test.tsx</span><span class="bad">✕ Jest</span></div>
+   <div class="r"><span>host/PayoutRow.test.tsx</span><span class="bad">✕ Jest</span></div>
+   <div class="r"><span>listing/AmenityList.test.tsx</span><span class="bad">✕ Jest</span></div>
+   <div class="r"><span>listing/HouseRules.test.tsx</span><span class="bad">✕ Jest</span></div>
+   <div class="r"><span>trips/TripCard.test.tsx</span><span class="bad">✕ Jest</span></div>
+   <div class="r"><span>inbox/ThreadRow.test.tsx</span><span class="bad">✕ Jest</span></div>
+  </div>
+ </section>
+</div>
+<div class="note right" style="left:385px;top:452px;--py:20px;max-width:330px"><p>Eight of the 212 share one cause: the button's text comes from a translation file, which the prompt didn't include.</p><p>The engineers change the prompt and the script, then try them on just these eight.</p></div>
+<nav><button>←</button><button>→</button><span id="where">Tune the prompt and the script</span></nav>
+</div></div></body></html>

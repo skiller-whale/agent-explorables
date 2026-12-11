@@ -16,3 +16,4 @@ modules/memory/agent-memory.html
 modules/memory/false-memories.html
 modules/refactoring-and-migrating/airbnb.html
 modules/refactoring-and-migrating/uber.html
+modules/refactoring-and-migrating/enzyme-to-rtl.html

@@ -1,0 +1,111 @@
+/* The Enzyme to React Testing Library explainer. Two views of one migration: every file in rows, each with its own little
+   flow chart; and one file close up, with the script on the left, the file in the middle and the calls to
+   the model on the right. Builds on the spec-driven and hooks explainers' stylesheets, so the pages look alike. */
+:root { --bad: #ff8a8a; }
+#main.migration { grid-template-columns: 1fr; }
+#main.migration[data-view="close"] { grid-template-columns: 370px 1fr 440px; }
+#main.migration[data-view="tool"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#main.migration > .panel { padding: 12px; overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
+/* each panel says which views it belongs to (data-views); the page marks the ones it shows */
+#main.migration > .panel:not(.show) { display: none; }
+
+/* the overview: a row per file, each with a little flow chart */
+#rows .top, #fails .top { display: flex; justify-content: space-between; align-items: baseline; }
+#rows .summary, #fails .summary { font: 13px var(--mono); color: var(--muted); }
+#rows .summary b, #fails .summary b { color: var(--text); }
+.flow-head, .frow { display: grid; grid-template-columns: 250px repeat(4, 1fr) 130px; align-items: center; column-gap: 26px; }
+.flow-head { padding: 4px 10px; font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.flow-head span { transition: color .3s; }
+.flow-head span.lit { color: var(--text); }
+.frow { padding: 3px 10px; border-radius: 6px; border: 1px solid transparent; }
+.frow + .frow { margin-top: 2px; }
+.frow .name { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.frow .name .dir { color: var(--dim); }
+.frow.sel { border-color: #7cc4ff66; background: #7cc4ff0d; }
+.frow.sel .name { color: var(--text); }
+.cell { position: relative; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel2);
+        display: flex; align-items: center; justify-content: center; gap: 6px; font: 12px var(--mono); color: var(--dim); }
+.frow .cell:not(:nth-child(2))::before { content: ""; position: absolute; left: -27px; width: 26px; top: 50%; border-top: 1px solid var(--line); }
+.cell.ok { border-color: #7ee0a155; color: var(--ok); }
+.cell.run { border-color: var(--harness); background: #7cc4ff1f; color: var(--text); font-weight: 600; }
+.cell.fix { border-color: var(--model); background: #c9a2ff1f; color: var(--text); font-weight: 600; }
+.cell.bad { border-color: #ff8a8a88; background: #ff8a8a14; color: var(--bad); font-weight: 600; }
+.cell .tries { font-weight: 400; color: var(--model); }
+.cell.bad .tries { color: var(--bad); }
+.cell.fresh, .result.fresh { animation: appear .35s ease both; }
+.result { font: 12px var(--mono); color: var(--dim); }
+.result.ok { color: var(--ok); } .result.bad { color: var(--bad); }
+#rows .more, #fails .more { font: 12.5px var(--mono); color: var(--dim); padding: 3px 10px; }
+
+/* close up: code in the left and middle panels */
+.closeup pre { margin: 0; padding: 8px 0; background: var(--panel2); border-radius: 6px; font: 12px/1.6 var(--mono); overflow: hidden; }
+.closeup pre .l { display: block; padding: 0 10px; border-left: 2px solid transparent; white-space: pre-wrap;
+                  padding-left: calc(10px + 4ch); text-indent: -4ch; overflow-wrap: break-word; position: relative; color: var(--muted); min-height: 1.6em; }
+.closeup pre .l.hl { background: var(--hl); border-left-color: var(--hl-edge); color: var(--text); }
+#file pre .l { color: var(--text); }
+.closeup pre .l.fresh { animation: appear .35s ease both; }
+.t-k { color: var(--syn-k); } .t-s { color: var(--syn-s); } .t-c { color: var(--syn-c); } .t-f { color: var(--syn-f); }
+#file .vhead { display: flex; gap: 8px; align-items: baseline; }
+#file .vname { font: 12px var(--mono); color: var(--muted); }
+#out { border-left: 2px solid var(--line); padding: 2px 0 2px 10px; font: 12px/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; }
+#out .tag { color: var(--dim); font-size: 11px; display: block; }
+#out .cmd::before { content: "$ "; color: var(--ok); }
+#out .pass { color: var(--ok); font-weight: 600; } #out .fail { color: var(--bad); font-weight: 600; }
+#out:empty { display: none; }
+
+/* close up: the calls to the model, like the agent's conversation on the other pages */
+/* the page scrolls the calls itself, so a note stays on what it points at */
+#calls #chat { font: 13px/1.5 var(--mono); display: flex; flex-direction: column; gap: 6px; padding: 0; flex: 1; justify-content: flex-start; overflow: hidden; }
+#calls .ln { font-size: 12px; }
+#calls .ln .dim { color: var(--dim); }
+#calls .ln.call { color: var(--dim); font: 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+#calls .ln.call::before, #calls .ln.call::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+#calls .ln.say { padding-left: 18px; text-indent: -18px; }
+#calls .ln.fresh { animation: appear .35s ease both; }
+#calls .ln .ph { color: var(--plan); font-weight: 600; }
+/* the step that introduces the rows: the file names highlighted, as one column */
+#flist { position: relative; }
+#namecol { position: absolute; left: 0; top: 0; bottom: 0; width: 272px; border-radius: 6px; display: none;
+           background: var(--hl); box-shadow: inset 2px 0 0 var(--hl-edge); pointer-events: none; }
+#flist.names #namecol { display: block; }
+#flist.names .name { color: var(--text); }
+#flist.names .name .dir { color: var(--muted); }
+
+/* close up: a prompt's sections, one of them highlighted; the rewrite as a diff */
+#calls .chunk + .chunk { margin-top: 1.5em; }
+#calls .chunk.hl { background: var(--hl); box-shadow: -8px 0 0 var(--hl), 8px 0 0 var(--hl); }
+.closeup pre .l.del { background: #ff8a8a14; color: #ffb3b3; }
+.closeup pre .l.del::before, .closeup pre .l.add::before { position: absolute; left: 1px; text-indent: 0; }
+.closeup pre .l.del::before { content: "−"; color: var(--bad); }
+.closeup pre .l.add::before { content: "+"; color: var(--ok); }
+.closeup pre .l.add { background: #7ee0a114; }
+#calls .ln.user .chunk:first-child { display: inline; }
+#calls .ln.user .chunk:first-child.hl { box-shadow: 0 0 0 3px var(--hl); }
+#filecode:empty { display: none; }
+#file:has(#filecode:empty) .vhead { visibility: hidden; }
+
+/* after the first run: the failed files, with where each failed and its last error */
+.fhead, .fl { display: grid; grid-template-columns: 300px 100px 1fr; column-gap: 16px; align-items: baseline; padding: 3px 10px; }
+.fhead { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fl { font: 12.5px var(--mono); color: var(--muted); border-radius: 6px; }
+.fl .name { color: var(--text); white-space: nowrap; } .fl .name .dir { color: var(--dim); }
+.fl .step { color: var(--bad); }
+.fl .err { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl.hl { background: var(--hl); }
+.fl.hl .err { color: var(--text); }
+#ftable.picked .fl:not(.hl) { opacity: .55; }
+
+/* the engineer's tool: the terminal, and the prompt template being tuned */
+#tool-term pre .l { color: var(--muted); }
+#tool-term pre .cmd { color: var(--text); } #tool-term pre .cmd::before { content: "$ "; color: var(--ok); }
+#tool-term pre .pass { color: var(--ok); } #tool-term pre .fail { color: var(--bad); }
+#tool-term pre .sum { color: var(--text); font-weight: 600; }
+#tool-prompt pre .l { color: var(--text); }
+#tool-prompt .ph { color: var(--plan); font-weight: 600; }
+#tool-prompt .var { color: var(--syn-f); }
+#tool-prompt .vhead { display: flex; gap: 8px; align-items: baseline; }
+#tool-prompt .vname { font: 12px var(--mono); color: var(--muted); }
+#main.migration > .panel#tool-term, #main.migration > .panel#tool-prompt { gap: 8px; }
+#tool-term pre .l.old { opacity: .45; }
+#tprompt:empty { display: none; }
+#tool-prompt:has(#tprompt:empty) .vhead { visibility: hidden; }

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migration explainer: Enzyme to React Testing Library</title>
+<link rel="stylesheet" href="../specs-and-plans/conversation.css">
+<link rel="stylesheet" href="../hooks/harness.css">
+<link rel="stylesheet" href="migration.css">
+</head>
+<body>
+<div id="fit"><div id="stage">
+  <header>
+    <h1>Migration explainer: <span>Enzyme to React Testing Library</span></h1>
+    <div id="acts"><div class="act now"><div class="dots" id="dots"></div></div></div>
+  </header>
+  <div id="main" class="migration">
+    <section class="panel" id="rows" data-views="rows" aria-label="Every test file">
+      <div class="top"><span class="label">Test files</span><span class="summary" id="summary"></span></div>
+      <div class="flow-head" id="flowhead"><span></span><span id="h-rewrite">Rewrite</span><span id="h-jest">Jest</span><span id="h-eslint">ESLint</span><span id="h-tsc">TypeScript</span><span id="h-result">Result</span></div>
+      <div id="flist" aria-live="polite"></div>
+      <div class="more">… and 3,492 more</div>
+    </section>
+    <section class="panel closeup" id="script" data-views="close" aria-label="The migration script">
+      <span class="label">Workflow script (pseudocode)</span>
+      <pre id="code"></pre>
+    </section>
+    <section class="panel closeup" id="file" data-views="close" aria-label="The test file">
+      <div class="vhead"><span class="label">Test file</span><span class="vname">checkout/PayButton.test.tsx</span></div>
+      <pre id="filecode"></pre>
+      <div id="out"></div>
+    </section>
+    <section class="panel closeup" id="calls" data-views="close" aria-label="The calls to the model">
+      <span class="label">Calls to the model</span>
+      <div id="chat" aria-live="polite"></div>
+    </section>
+    <section class="panel" id="fails" data-views="fails" aria-label="The files that failed">
+      <div class="top"><span class="label">Failed files</span><span class="summary" id="fsummary"></span></div>
+      <div class="fhead"><span>File</span><span>Failed at</span><span>Last error</span></div>
+      <div id="ftable"></div>
+      <div class="more" id="fmore"></div>
+    </section>
+    <section class="panel closeup" id="tool-term" data-views="tool" aria-label="The engineer's terminal">
+      <span class="label">Terminal</span>
+      <pre id="tterm" aria-live="polite"></pre>
+    </section>
+    <section class="panel closeup" id="tool-prompt" data-views="tool" aria-label="The fix prompt">
+      <div class="vhead"><span class="label">Prompt template</span><span class="vname">prompts/fix-jest.txt</span></div>
+      <pre id="tprompt"></pre>
+    </section>
+  </div>
+  <nav>
+    <button id="back" title="Back (←)" aria-label="Back">←</button>
+    <button id="next" title="Next (→)" aria-label="Next">→</button>
+    <span id="where"></span>
+  </nav>
+  <div id="bubble" role="button" tabindex="0" hidden></div>
+</div></div>
+
+<script type="module" src="enzyme-to-rtl.js"></script>
+</body>
+</html>

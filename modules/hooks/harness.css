@@ -126,3 +126,7 @@
 /* an edge (and its label) marked late stays hidden until the agent takes it, e.g. the blocked path */
 .edge.late:not(.taken):not(.now), .elabel.late:not(.taken):not(.now) { display: none; }
 #hooklines .io .reasoning { color: var(--muted); }
+#bubble[contenteditable="true"] { cursor: text; outline: 2px dashed #0003; outline-offset: -4px; }
+/* a note with no words yet (for the author to write in edit mode) still has room for its pointer */
+#bubble:not(.folded):has(p:only-child:empty) { min-width: 180px; min-height: 48px; }
+#bubble[contenteditable="true"] p:only-child:empty::before { content: "Type a note"; opacity: .45; }

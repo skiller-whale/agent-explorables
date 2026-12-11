@@ -10,6 +10,10 @@
 // clicks one to fold it to a small ? (and clicks the ? to open it again). Open or folded, the setting carries over from step to step. The ? sits
 // where the open note's pointer will be, so opening it doesn't move anything.
 //
+// With ?edit in the URL (and the page served by tools/serve.mjs), the notes can be typed into: each edit
+// is saved to note-edits/ for Claude to fold into the script, and shown in place of the script's wording
+// until then. Notes stay open while editing, and the arrow keys only move steps from outside a note.
+//
 // The URL hash is the step, counted from #0 (the introduction). A hash that matches no step starts at the
 // beginning and says so.
 
@@ -29,6 +33,8 @@
  * @property {"left" | "right" | "below" | "above" | "center"} side  where it would like to sit; it moves
  *   to another side if that one would cover something that matters
  * @property {string} [mayCover]  a selector for things it's allowed to cover, where there's no better place
+ * @property {boolean} [only]  keep to `side`, even where another side would cover less (say, to sit over an
+ *   empty panel rather than inside the target's own, which the placer doesn't count against it)
  */
 
 /**
@@ -62,8 +68,8 @@
 
 /**
  * @typedef {object} Script
- * @property {string[]} events  the registry's rows, in order
- * @property {Hook[]} hooks  what settings.json registers
+ * @property {string[]} [events]  the registry's rows, in order
+ * @property {Hook[]} [hooks]  what settings.json registers
  * @property {"full" | "line"} [registry]  "line" shows each hook on one line (event, matcher → command), with
  *   no empty rows; the default shows every event in `events`, empty or not
  * @property {{ name: string, lines: string[], inLabel?: string, outLabel?: string }} [hookScript]  show this
@@ -72,6 +78,9 @@
  * @property {Record<string, [string, string]>} edges  edge id -> [from state, to state]; a step may only
  *   stay in its state or move along one of these
  * @property {Step[]} steps
+ * @property {(at: number) => void} [panels]  a page without the hooks' panels (no #term, #input or
+ *   #reglist) draws its own here, after the diagram and before the note is placed
+ * @property {string} [mustNotCover]  that page's own things a note must never cover
  */
 
 /** What can be found wrong with a page, for the tests. */
@@ -100,27 +109,22 @@ function $(sel) {
   return el;
 }
 
-/**
- * For SVG elements, which aren't HTMLElements.
- * @param {string} sel
- * @returns {Element}
- */
-function $el(sel) {
-  const el = document.querySelector(sel);
-  if (!el) throw new Error(`missing element ${sel}`);
-  return el;
-}
-
 /** @param {string} s */
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
 /** @param {Script} script */
 export function start(script) {
   const { steps } = script;
+  const mustNotCover = script.mustNotCover ? `${MUST_NOT_COVER}, ${script.mustNotCover}` : MUST_NOT_COVER;
+  const cover = /** @type {[string, number][]} */ (COVER.map(([q, wt], i) => [i ? q : mustNotCover, wt]));
   const stage = $("#stage");
   const bub = $("#bubble");
   let at = 0;
   let open = true; // notes start open, and stay as the coach last left them
+  const editing = new URLSearchParams(location.search).has("edit");
+  /** @type {Record<string, { html: string }>} */
+  let edits = {};
+  let saved = ""; // in edit mode, what the nav says about the last save
   let notice = ""; // shown after the step's title until the coach moves, e.g. for a hash that matches no step
   let k = 1;
 
@@ -161,10 +165,9 @@ export function start(script) {
     const upTo = steps.slice(0, at + 1);
 
     // the conversation and the terminal: everything up to here, with this step's lines fading in
-    const term = $("#term"), hook = $("#hooklines");
-    term.innerHTML = "";
-    hook.innerHTML = "";
-    upTo.forEach((x, j) => {
+    const term = document.querySelector("#term"), hook = document.querySelector("#hooklines");
+    if (term && hook) term.innerHTML = hook.innerHTML = "";
+    if (term && hook) upTo.forEach((x, j) => {
       const fresh = j === at;
       (x.cc ?? []).forEach((l, i) => {
         if (term.lastElementChild?.classList.contains("think")) term.lastElementChild.remove();
@@ -174,7 +177,7 @@ export function start(script) {
     });
 
     // or the hook's script, the lines running now, and what it was given and gave back
-    if (script.hookScript) {
+    if (script.hookScript && hook) {
       const stdin = [...upTo].reverse().find((x) => x.stdin !== undefined)?.stdin;
       const outAt = upTo.map((x) => x.out).filter(Boolean).pop();
       const hl = new Set(s.scriptHl ?? []);
@@ -186,7 +189,7 @@ export function start(script) {
     }
 
     // the input box
-    const input = $("#input");
+    const input = document.querySelector("#input") ?? document.createElement("div");
     input.innerHTML = "";
     if (s.typed) {
       const t = document.createElement("div");
@@ -218,20 +221,22 @@ export function start(script) {
       l.classList.toggle("now", l.getAttribute("data-edge") === s.edge);
       l.classList.toggle("taken", taken.has(l.getAttribute("data-edge") ?? ""));
     });
-    $el("#harness").classList.toggle("lit", !!s.state);
+    document.querySelector("#harness")?.classList.toggle("lit", !!s.state);
     document.querySelectorAll(".box").forEach((x) => x.classList.toggle("lit", (s.lit ?? []).includes(x.id)));
     document.querySelectorAll(".arrow").forEach((x) => x.classList.toggle("on", (s.arrows ?? []).includes(x.id)));
-    $el("#t-ctx").textContent = s.ctxLabel ?? "context";
-    $el("#t-reply").textContent = s.replyLabel ?? "reply";
+    const ctx = document.querySelector("#t-ctx"), reply = document.querySelector("#t-reply");
+    if (ctx) ctx.textContent = s.ctxLabel ?? "context";
+    if (reply) reply.textContent = s.replyLabel ?? "reply";
 
     // the registry: empty until the agent has read settings.json
     const loaded = upTo.some((x) => x.registry);
-    $("#reglist").innerHTML = !loaded
+    const reglist = document.querySelector("#reglist");
+    if (reglist) reglist.innerHTML = !loaded
       ? `<div class="reg more">Not loaded yet.</div>`
       : script.registry === "line"
-      ? script.hooks.map((h) => `<div class="reg line ${s.reg?.[h.event] ?? ""}" id="reg-${h.event}"><span class="ev">${h.event}</span> <span class="v">${esc(h.matcher)}</span> → <span class="v">${esc(h.command)}</span></div>`).join("")
-      : script.events.map((ev) => {
-          const hooks = script.hooks.filter((h) => h.event === ev);
+      ? (script.hooks ?? []).map((h) => `<div class="reg line ${s.reg?.[h.event] ?? ""}" id="reg-${h.event}"><span class="ev">${h.event}</span> <span class="v">${esc(h.matcher)}</span> → <span class="v">${esc(h.command)}</span></div>`).join("")
+      : (script.events ?? []).map((ev) => {
+          const hooks = (script.hooks ?? []).filter((h) => h.event === ev);
           const body = hooks.length
             ? hooks.map((h) => `<div class="entry"><span class="k">matcher</span> <span class="v">${esc(h.matcher)}</span>\n<span class="k">command</span> <span class="v">${esc(h.command)}</span></div>`).join("")
             : `<span class="none">none</span>`;
@@ -240,11 +245,13 @@ export function start(script) {
 
     // the nav
     document.querySelectorAll(".dot").forEach((d, i) => { d.className = `dot${i === at ? " now" : i < at ? " done" : ""}`; });
-    $("#where").innerHTML = esc(s.title) + (notice ? ` <span class="notice">${esc(notice)}</span>` : "");
+    $("#where").innerHTML = esc(s.title) + (notice ? ` <span class="notice">${esc(notice)}</span>` : "")
+      + (editing ? ` <span class="notice edit">Editing notes${saved ? ` · ${esc(saved)}` : ""}</span>` : "");
     /** @type {HTMLButtonElement} */ ($("#back")).disabled = at === 0;
     /** @type {HTMLButtonElement} */ ($("#next")).disabled = at === steps.length - 1;
     if (location.hash !== `#${at}`) history.replaceState(null, "", `#${at}`);
 
+    script.panels?.(at);
     place();
   }
 
@@ -258,7 +265,9 @@ export function start(script) {
   function place() {
     const note = steps[at].note;
     if (!note) { bub.hidden = true; return; }
-    bub.innerHTML = /<p>|<pre>/.test(note.html) ? note.html : `<p>${note.html}</p>`;
+    const html = edits[at]?.html ?? note.html;
+    bub.innerHTML = /<p>|<pre>/.test(html) ? html : `<p>${html}</p>`;
+    bub.contentEditable = editing ? "true" : "false";
     bub.className = note.side;
     bub.hidden = false;
     bub.title = open ? "Close the note" : "Open the note";
@@ -297,16 +306,16 @@ export function start(script) {
     }
 
     const may = note.mayCover;
-    const obstacles = COVER.flatMap(([q, wt]) => [...document.querySelectorAll(q)]
+    const obstacles = cover.flatMap(([q, wt]) => [...document.querySelectorAll(q)]
       .filter((e) => e !== el && !e.contains(el) && !el.contains(e))
       .map((e) => ({ ...box(e), wt: may && e.matches(may) ? Math.min(wt, 1) : wt })).filter((r) => r.w && r.h)).concat([{ ...t, wt: 1000 }]);
     /** @param {number} x @param {number} y */
-    const cover = (x, y) => obstacles.reduce((a, r) =>
+    const covered = (x, y) => obstacles.reduce((a, r) =>
       a + r.wt * Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), 0);
 
     /** @type {{ score: number, side: string, x: number, y: number, p: number, across: boolean } | null} */
     let best = null;
-    [note.side, ...SIDES.filter((x) => x !== note.side)].forEach((side, si) => {
+    [note.side, ...(note.only ? [] : SIDES.filter((x) => x !== note.side))].forEach((side, si) => {
       const across = side === "left" || side === "right"; // the pointer is on a vertical edge
       // where the pointer would like to be, and the span of the target it may point at
       const [lo, hi, pref] = across ? [t.y + 2, t.y + t.h - 2, t.y + Math.min(t.h, 40) / 2] : [t.x + 2, t.x + t.w - 2, t.x + t.w / 2];
@@ -320,7 +329,7 @@ export function start(script) {
         const pLo = Math.max(start + m + tip, lo), pHi = Math.min(start + size - m - tip, hi);
         if (pLo > pHi) continue;
         const p = Math.max(pLo, Math.min(pHi, pref));
-        const score = cover(x, y) + si * 2000 + d * 2 + (g - gap) * 40 + Math.abs(p - pref) * 400;
+        const score = covered(x, y) + si * 2000 + d * 2 + (g - gap) * 40 + Math.abs(p - pref) * 400;
         if (!best || score < best.score) best = { score, side, x, y, p, across };
       }
     });
@@ -341,12 +350,32 @@ export function start(script) {
     render();
   }
 
-  const toggle = () => { open = !open; place(); };
+  const toggle = () => { if (editing) return; open = !open; place(); };
   bub.addEventListener("click", toggle);
-  bub.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+  bub.addEventListener("keydown", (e) => { if (!editing && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(); } });
+
+  // edit mode: save what's typed into a note, a moment after the typing stops, and place it again when done
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const save = async () => {
+    const step = at, note = steps[step].note;
+    if (!note) return;
+    edits[step] = { html: bub.innerHTML };
+    try {
+      const r = await fetch("/__notes", { method: "POST", body: JSON.stringify({ page: location.pathname, step, title: steps[step].title, original: note.html, html: bub.innerHTML }) });
+      saved = r.ok ? `saved step ${step}` : `not saved (${r.status})`;
+    } catch { saved = "not saved (is tools/serve.mjs running?)"; }
+    const badge = $("#where").querySelector(".edit");
+    if (badge) badge.textContent = `Editing notes · ${saved}`;
+  };
+  if (editing) {
+    bub.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(save, 500); });
+    bub.addEventListener("blur", () => { clearTimeout(timer); save().then(place); });
+  }
   $("#back").onclick = () => go(at - 1);
   $("#next").onclick = () => go(at + 1);
   addEventListener("keydown", (e) => {
+    if (editing && e.target === bub) return;
     if (e.key === "ArrowRight") go(at + 1);
     if (e.key === "ArrowLeft") go(at - 1);
   });
@@ -366,6 +395,7 @@ export function start(script) {
   addEventListener("hashchange", fromHash);
   fit();
   fromHash();
+  if (editing) fetch(`/__notes?page=${encodeURIComponent(location.pathname)}`).then((r) => r.ok ? r.json() : {}).then((e) => { edits = e; render(); }).catch(() => {});
 
   /**
    * Check every step, folded and open: a note covers nothing that matters, the ? sits at the open note's
@@ -404,7 +434,7 @@ export function start(script) {
         const r = box(bub);
         if (r.x < 0 || r.y < 0 || r.x + r.w > W || r.y + r.h > H) problems.push({ step: i, open: o, problem: "the note is off the screen" });
         const target = document.querySelector(s.note.at);
-        for (const e of document.querySelectorAll(MUST_NOT_COVER)) {
+        for (const e of document.querySelectorAll(mustNotCover)) {
           if (target && (e === target || e.contains(target) || target.contains(e))) continue;
           if (s.note.mayCover && e.matches(s.note.mayCover)) continue;
           const c = box(e);

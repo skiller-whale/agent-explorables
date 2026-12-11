@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>Sketch: one file</title><link rel="stylesheet" href="migration.css"></head>
+<body><div id="fit"><div id="stage">
+<header><h1>Migration explainer: <span>One file</span></h1><div id="acts"><div class="act now"><div class="dots"><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot done"></button><button class="dot now"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button><button class="dot"></button></div></div></div></header>
+
+<div id="main" style="grid-template-columns: 420px 370px 1fr">
+ <section class="panel"><span class="label">The migration script</span><pre class="code"><span class="l ran"><span class="t-k">for each</span> test file, <span class="t-c"># all at once</span></span><span class="l ran">  file = <span class="t-f">ask_model</span>(<span class="t-s">"Convert this Enzyme test to RTL"</span>,</span><span class="l ran">                  nearby_tests, rtl_examples,</span><span class="l ran">                  imports, component, file)</span><span class="l "> </span><span class="l ran">  <span class="t-k">for</span> check <span class="t-k">in</span> jest, eslint, typescript:</span><span class="l ran">    tries = 0</span><span class="l ran">    <span class="t-k">while</span> check(file) fails:</span><span class="l ran">      <span class="t-k">if</span> tries == 10:</span><span class="l ">        record(file, <span class="t-s">"failed at"</span>, check)</span><span class="l ">        <span class="t-k">stop</span></span><span class="l hl">      file = <span class="t-f">ask_model</span>(<span class="t-s">"Fix this test"</span>,</span><span class="l hl">                      errors, file, component)</span><span class="l ">      tries += 1</span><span class="l ">    record(file, check, <span class="t-s">"passed"</span>)</span><span class="l "> </span><span class="l ">  record(file, <span class="t-s">"complete"</span>)</span></pre></section>
+ <section class="panel"><span class="label">PayButton.test.tsx</span><pre class="code"><span class="l ran"><span class="t-c">// MIGRATION STATUS: {"jest":"failed","eslint":"pending"}</span></span><span class="l ran"><span class="t-k">import</span> { render, screen } <span class="t-k">from</span> <span class="t-s">'@testing-library/react'</span>;</span><span class="l ran"><span class="t-k">import</span> PayButton <span class="t-k">from</span> <span class="t-s">'./PayButton'</span>;</span><span class="l ran"> </span><span class="l ran"><span class="t-f">it</span>(<span class="t-s">'disables Pay when no payment</span></span><span class="l ran"><span class="t-s">    method is selected'</span>, () =&gt; {</span><span class="l ran">  <span class="t-f">render</span>(&lt;PayButton paymentMethod={<span class="t-k">null</span>} /&gt;);</span><span class="l ran hl">  <span class="t-k">const</span> pay = screen.<span class="t-f">getByRole</span>(<span class="t-s">'button'</span>,</span><span class="l ran hl">    { name: <span class="t-s">'Pay now'</span> });</span><span class="l ran">  <span class="t-f">expect</span>(pay).<span class="t-f">toBeDisabled</span>();</span><span class="l ran">});</span></pre></section>
+ <section class="panel"><span class="label">Calls to the model</span>
+  <div class="chat">
+   <div class="call">call 1 · rewrite</div>
+   <div class="msg script"><div class="who">Script</div>Convert this Enzyme test to React Testing Library:
+    <div class="sec"><span class="h">SIBLING TESTS</span> <span class="more">3 files ▸</span></div>
+    <div class="sec"><span class="h">RTL EXAMPLES</span> <span class="more">6 examples ▸</span></div>
+    <div class="sec"><span class="h">IMPORTS</span> <span class="more">4 files ▸</span></div>
+    <div class="sec"><span class="h">COMPONENT SOURCE</span> <span class="more">PayButton.tsx ▸</span></div>
+    <div class="sec"><span class="h">TEST TO MIGRATE</span> <span class="more">PayButton.test.tsx ▸</span></div></div>
+   <div class="msg model"><div class="who">Model</div>The whole test file, rewritten <span style="color:var(--dim)">▸</span></div>
+   <div class="call">call 2 · fix Jest</div>
+   <div class="msg script"><div class="who">Script</div>Fix this test so that it passes Jest:
+    <div class="sec hl"><span class="h">JEST ERRORS</span>
+<div class="peek">Unable to find an accessible element
+with the role "button" and name "Pay now"</div></div>
+    <div class="sec"><span class="h">TEST FILE</span> <span class="more">PayButton.test.tsx ▸</span></div>
+    <div class="sec"><span class="h">COMPONENT SOURCE</span> <span class="more">PayButton.tsx ▸</span></div></div>
+   <div class="msg model" style="color:var(--dim)"><div class="who">Model</div>…</div>
+  </div>
+ </section>
+</div>
+<div class="note left" style="left:520px;top:440px;--py:22px"><p>Each call to the model starts afresh. The script sends the error and the file as it is now.</p></div>
+<nav><button>←</button><button>→</button><span id="where">The script asks for a fix</span></nav>
+</div></div></body></html>
