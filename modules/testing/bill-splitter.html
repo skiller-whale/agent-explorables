@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill splitter explainer</title>
+<meta name="claude:search" content="An explainer for a small Python bill-splitting function: its tests on the left, the function in the middle, and a receipt-style calculator on the right that follows the function exactly. Click a test to load its bill onto the receipt, then change people, items and service to see who pays what.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ece8e1,#141318);--card:light-dark(#fbfaf7,#1e1d23);--ink:light-dark(#1d1b22,#ecebf0);--soft:light-dark(#6f6a73,#9a96a3);
+--line:light-dark(#e4dfd6,#2d2b33);--code:#1f1d2b;--codeink:#e6e3f0;--accent:#3b6fe0;--accentsoft:light-dark(#e3ebfc,#22304f);
+--ok:light-dark(#1f8a52,#5ccf8f);--okbg:light-dark(#e1f3e8,#163323);--bad:light-dark(#c8333f,#ff7b86);--badbg:light-dark(#fbe4e6,#3a1a1e);
+--paper:light-dark(#fffefb,#eeebe3);--paperink:#24212a;--shadow:0 1px 2px rgb(0 0 0/.06),0 8px 24px rgb(0 0 0/.07)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{padding:20px max(2.5vw,16px) 6px;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(28px,3.2vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+header p{margin:0;color:var(--soft)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.75fr) minmax(0,1fr);gap:16px;padding:14px max(2.5vw,16px) 18px}
+.card{min-height:0;display:flex;flex-direction:column;background:var(--card);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.card h2{margin:0;padding:14px 18px 10px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.card h2 small{font:500 13px 'IBM Plex Mono',monospace;color:var(--soft)}
+.scroll{flex:1;min-height:0;overflow:auto;padding:0 12px 14px}
+pre{margin:0;font:12.5px/1.65 'IBM Plex Mono',ui-monospace,monospace}
+.ln{display:block;white-space:pre-wrap;padding-left:calc(var(--g) + var(--ind)*1ch + 2ch);text-indent:-2ch}
+pre{--g:4.5ch}
+.lno{position:absolute;left:0;width:2.5ch;text-align:right;text-indent:0;color:var(--soft);opacity:.75;user-select:none}
+#code .lno{color:#8a8698}
+.test pre{--g:calc(2.5ch + 34px)}
+.k{color:#c678dd}.s{color:#98c379}.c{color:#8a8698;font-style:italic}.n{color:#e5a35c}.f{color:#61afef}
+#tests .k{color:light-dark(#8a3fb8,#c678dd)}#tests .s{color:light-dark(#3b7d22,#98c379)}#tests .n{color:light-dark(#b0620e,#e5a35c)}#tests .f{color:light-dark(#2a64c8,#61afef)}#tests .c{color:var(--soft)}
+.imp{padding:4px 8px 10px 14px;--g:calc(2.5ch + 34px)!important}
+.test{border-radius:12px;padding:10px 10px 10px 12px;margin-bottom:8px;cursor:pointer;border:2px solid transparent;background:light-dark(#f4f1ec,#25242b)}
+.test:hover{border-color:var(--line)}
+.test.sel{border-color:var(--accent);background:var(--accentsoft)}
+.test:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tbar{display:flex;gap:6px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.pill{font:700 12px Figtree,sans-serif;border-radius:99px;padding:2px 9px}
+.pill.ok{color:var(--ok);background:var(--okbg)}.pill.bad{color:var(--bad);background:var(--badbg)}
+.ln{position:relative}
+.ex{cursor:pointer;border-radius:4px}
+.ex:hover{background:light-dark(#e8e3da,#302e37)}
+.ex.on{background:var(--accentsoft)}
+.mk{position:absolute;left:calc(2.5ch + 10px);top:calc((12.5px * 1.65 - 16px) / 2);text-indent:0}
+.num{display:block;width:18px;height:16px;border-radius:4px;background:light-dark(#dcd6cc,#3a3843);color:var(--ink);font:600 11px/16px 'IBM Plex Mono',monospace;text-align:center;padding:0;cursor:pointer}
+.num.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tbar .pill{margin-right:auto}
+.load{font:600 12px Figtree,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer;min-height:28px}
+.load:hover{border-color:var(--accent)}
+.load.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#code{background:var(--code);color:var(--codeink)}
+#code h2 small{color:#8a8698}
+#code pre{padding:6px 8px}
+#calc{background:none;box-shadow:none;overflow:visible}
+#calc .scroll{padding:0 2px 8px}
+.paper{background:var(--paper);color:var(--paperink);border-radius:6px 6px 0 0;box-shadow:var(--shadow);padding:20px 18px 26px;position:relative;
+ -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x;
+ mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x}
+.paper input{font:16px 'IBM Plex Mono',monospace;color:var(--paperink);background:transparent;border:0;border-bottom:1px dashed #c9c3b8;padding:4px 2px;width:100%;min-height:36px}
+.paper input:focus-visible{outline:none;border-bottom:2px solid var(--accent)}
+.lab{font:600 12px Figtree,sans-serif;color:#857f88;display:block;margin:0 0 2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 5.5em 28px;gap:8px;align-items:end;margin-top:12px}
+.price{text-align:right}
+.x{border:0;background:none;color:#a9a3ab;font-size:18px;cursor:pointer;min-height:36px;padding:0}
+.x:hover{color:var(--bad)}
+.who{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tog{font:600 12px Figtree,sans-serif;border:1px solid #d9d3c9;background:none;color:#857f88;border-radius:99px;padding:3px 10px;cursor:pointer;min-height:28px}
+.tog.on{background:var(--paperink);border-color:var(--paperink);color:#fff}
+.tog.gone{background:var(--badbg);border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.add{font:600 13px Figtree,sans-serif;border:1px dashed #c9c3b8;background:none;color:#6f6a73;border-radius:8px;padding:6px 12px;margin-top:12px;cursor:pointer;min-height:36px}
+.svc{display:grid;grid-template-columns:minmax(0,1fr) 5.5em 28px;gap:8px;align-items:end;margin-top:16px}
+hr{border:0;border-top:2px dashed #cfc9be;margin:18px 0 10px}
+.pay{display:flex;justify-content:space-between;font:500 16px/1.9 'IBM Plex Mono',monospace}
+.pay b{font-weight:600}
+.err{font:600 14px 'IBM Plex Mono',monospace;color:var(--bad)}
+.note{font-size:13px;color:#857f88;margin:8px 0 0}
+@media(max-width:1000px){html,body{height:auto}body{display:block}main{grid-template-columns:minmax(0,1fr)}.card{max-height:none}#tests .scroll{max-height:70vh}}
+</style>
+</head>
+<body>
+<header>
+<h1>Splitting a bill</h1>
+<p>Click a numbered example to put its bill on the receipt.</p>
+</header>
+<main>
+<div class="card" id="tests"><h2>Tests <small>test_split.py</small></h2><div class="scroll"><pre class="imp" id="imp"></pre><div id="tlist"></div></div></div>
+<div class="card" id="calc"><h2>Calculator <small id="loaded"></small></h2><div class="scroll">
+<div class="paper">
+<label class="lab" for="people">People, in order</label><input id="people">
+<div id="items"></div>
+<button class="add" id="addi">Add item</button>
+<div class="svc"><label class="lab" for="svc" style="align-self:center">Service %</label><input id="svc" class="price" inputmode="decimal"><span></span></div>
+<hr>
+<div id="out"></div>
+</div>
+</div></div>
+<div class="card" id="code"><h2>Code <small>split.py</small></h2><div class="scroll"><pre id="cpre"></pre></div></div>
+</main>
+<script>
+{
+const CODE = `# Don't spend too much time looking at this, we're focused on the tests.
+
+def split_bill(bill):
+    """What each person pays, in pence."""
+    multiplier = 1 + Fraction(bill.service_percent) / 100
+
+    exact = {person: Fraction(0) for person in bill.people}
+    for item in bill.items:
+        for person in item.shared_by:
+            exact[person] += Fraction(item.price, len(item.shared_by)) * multiplier
+    shares = {person: floor(amount) for person, amount in exact.items()}
+
+    total = floor(sum(item.price for item in bill.items) * multiplier + Fraction(1, 2))
+    leftover = total - sum(shares.values())
+    for person in bill.people[:leftover]:
+        shares[person] += 1
+
+    return shares`;
+
+const I = (name, price, who) => ({name, price, who});
+const B = (people, items, svc = 0) => ({people, items, svc});
+const ABC = ["Ann", "Ben", "Cat"];
+
+const TESTS = [
+ {src:`def test_example_bill():
+    # A typical bill: three people, three items and 12.5% service.
+    bill = Bill(
+        people=["Ann", "Ben", "Cat"],
+        items=[
+            Item("Pizza", 1250, ["Ann"]),
+            Item("Wine", 2400, ["Ann", "Ben"]),
+            Item("Nachos", 900, ["Ann", "Ben", "Cat"]),
+        ],
+        service_percent=12.5,
+    )
+    assert split_bill(bill) == {"Ann": 3094, "Ben": 1688, "Cat": 337}`,
+  checks:[[B(ABC,[I("Pizza",1250,["Ann"]),I("Wine",2400,["Ann","Ben"]),I("Nachos",900,ABC)],12.5),{Ann:3094,Ben:1688,Cat:337}]]},
+ {src:`def test_item_split_equally_between_sharers():
+    # An item shared by two people costs each of them half.
+    bill = Bill(people=["Ann", "Ben"], items=[Item("Cake", 300, ["Ann", "Ben"])])
+    assert split_bill(bill) == {"Ann": 150, "Ben": 150}`,
+  checks:[[B(["Ann","Ben"],[I("Cake",300,["Ann","Ben"])]),{Ann:150,Ben:150}]]},
+ {src:`def test_service_in_proportion_to_what_each_person_had():
+    # Service is charged in proportion to what each person had.
+    bill = Bill(
+        people=["Ann", "Ben"],
+        items=[Item("Steak", 3000, ["Ann"]), Item("Salad", 1000, ["Ben"])],
+        service_percent=10,
+    )
+    assert split_bill(bill) == {"Ann": 3300, "Ben": 1100}`,
+  checks:[[B(["Ann","Ben"],[I("Steak",3000,["Ann"]),I("Salad",1000,["Ben"])],10),{Ann:3300,Ben:1100}]]},
+ {src:`def test_leftover_pennies_go_in_listed_order():
+    # Pennies left over after rounding go one each, in the order people are listed.
+    chips = Item("Chips", 100, ["Ann", "Ben", "Cat"])
+    assert split_bill(Bill(["Ann", "Ben", "Cat"], [chips])) == {"Ann": 34, "Ben": 33, "Cat": 33}
+    assert split_bill(Bill(["Cat", "Ben", "Ann"], [chips])) == {"Cat": 34, "Ben": 33, "Ann": 33}
+
+    mint = Item("Mint", 2, ["Ann", "Ben", "Cat"])
+    assert split_bill(Bill(["Ann", "Ben", "Cat"], [mint])) == {"Ann": 1, "Ben": 1, "Cat": 0}`,
+  checks:[[B(ABC,[I("Chips",100,ABC)]),{Ann:34,Ben:33,Cat:33}],
+          [B(["Cat","Ben","Ann"],[I("Chips",100,ABC)]),{Cat:34,Ben:33,Ann:33}],
+          [B(ABC,[I("Mint",2,ABC)]),{Ann:1,Ben:1,Cat:0}]]},
+ {src:`def test_total_rounds_half_up():
+    # The bill's total rounds to the nearest penny, with halves rounding up.
+    mint = Item("Mint", 10, ["Ann"])
+    assert split_bill(Bill(["Ann"], [mint], service_percent=5)) == {"Ann": 11}  # 10.5p
+    assert split_bill(Bill(["Ann"], [mint], service_percent=4)) == {"Ann": 10}  # 10.4p`,
+  checks:[[B(["Ann"],[I("Mint",10,["Ann"])],5),{Ann:11}],[B(["Ann"],[I("Mint",10,["Ann"])],4),{Ann:10}]]},
+ {src:`def test_person_with_no_items_pays_nothing():
+    # Someone who had nothing pays nothing, when there are no leftover pennies.
+    bill = Bill(people=["Ann", "Ben"], items=[Item("Tea", 200, ["Ann"])], service_percent=10)
+    assert split_bill(bill) == {"Ann": 220, "Ben": 0}`,
+  checks:[[B(["Ann","Ben"],[I("Tea",200,["Ann"])],10),{Ann:220,Ben:0}]]},
+ {src:`def test_empty_bill():
+    # A bill with no items costs everyone nothing.
+    bill = Bill(people=["Ann", "Ben"], items=[])
+    assert split_bill(bill) == {"Ann": 0, "Ben": 0}`,
+  checks:[[B(["Ann","Ben"],[]),{Ann:0,Ben:0}]]},
+];
+
+/* Exact fractions, as Python's Fraction */
+const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+const F = (n, d = 1n) => { if (d < 0n) { n = -n; d = -d; } const g = gcd(n, d) || 1n; return {n: n / g, d: d / g}; };
+const add = (a, b) => F(a.n * b.d + b.n * a.d, a.d * b.d);
+const mul = (a, b) => F(a.n * b.n, a.d * b.d);
+const div = (a, b) => F(a.n * b.d, a.d * b.n);
+const floorF = a => { let q = a.n / a.d; if (a.n % a.d !== 0n && a.n < 0n) q -= 1n; return q; };
+const fromFloat = x => { let d = 1n; while (!Number.isInteger(x)) { x *= 2; d *= 2n; } return F(BigInt(x), d); };
+
+/* split_bill, line for line */
+function run(bill) {
+  const multiplier = add(F(1n), div(fromFloat(bill.svc), F(100n)));
+  const exact = new Map();
+  for (const p of bill.people) exact.set(p, F(0n));
+  for (const it of bill.items) for (const p of it.who) {
+    if (!exact.has(p)) return {error: `KeyError: '${p}'`};
+    exact.set(p, add(exact.get(p), mul(F(BigInt(it.price), BigInt(it.who.length)), multiplier)));
+  }
+  const shares = new Map([...exact].map(([p, a]) => [p, floorF(a)]));
+  const total = floorF(add(mul(F(bill.items.reduce((s, it) => s + BigInt(it.price), 0n)), multiplier), F(1n, 2n)));
+  const leftover = total - [...shares.values()].reduce((s, v) => s + v, 0n);
+  for (const p of bill.people.slice(0, Number(leftover))) shares.set(p, shares.get(p) + 1n);
+  return {shares};
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function hl(line) {
+  const re = /("""[^"]*"""|"[^"]*"|#.*$|\b\d+(?:\.\d+)?\b|\b(?:from|import|def|return|for|in|assert)\b|\b(?:Fraction|floor|sum|len|split_bill|Bill|Item)\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    const t = m[0], c = t[0] === '"' ? 's' : t[0] === '#' ? 'c' : /\d/.test(t[0]) ? 'n' : /^(from|import|def|return|for|in|assert)$/.test(t) ? 'k' : 'f';
+    out += `<span class="${c}">${esc(t)}</span>`;
+    last = m.index + t.length;
+  }
+  return out + esc(line.slice(last));
+}
+const lines = (src, start = 1) => src.split('\n').map((l, i) => { const ind = l.match(/^ */)[0].length; return `<span class="ln" style="--ind:${ind}"><span class="lno">${start + i}</span>${hl(l.slice(ind)) || ' '}</span>`; }).join('');
+
+const $ = id => document.getElementById(id);
+$('imp').innerHTML = lines('from split import Bill, Item, split_bill');
+let k = 0;
+const EX = [];
+TESTS.forEach((t, ti) => t.checks.forEach((c, ci) => EX.push({t: ti, c: ci, n: ++k})));
+const exOf = (ti, ci) => EX.find(e => e.t === ti && e.c === ci).n;
+let lnum = 4;
+$('tlist').innerHTML = TESTS.map((t, ti) => {
+  let ci = 0;
+  const body = t.src.split('\n').map(l => {
+    const no = `<span class="lno">${lnum++}</span>`;
+    const ind = l.match(/^ */)[0].length;
+    if (!/^\s*assert /.test(l)) return `<span class="ln" style="--ind:${ind}">${no}${hl(l.slice(ind)) || ' '}</span>`;
+    const n = exOf(ti, ci++);
+    return `<span class="ln ex" data-ex="${n}" style="--ind:${ind}">${no}<span class="mk num" data-ex="${n}">${n}</span>${hl(l.slice(ind))}</span>`;
+  }).join('');
+  const btns = t.checks.map((c, ci) => { const n = exOf(ti, ci); return `<button class="load" data-ex="${n}">Load ${n}</button>`; }).join('');
+  lnum += 2;
+  return `<div class="test" data-t="${ti}"><div class="tbar"><span class="pill" id="pill${ti}"></span>${btns}</div><pre>${body}</pre></div>`;
+}).join('');
+$('cpre').innerHTML = lines(CODE);
+
+const pyDict = m => [...m].map(([k, v]) => `${k}:${v}`).join(',');
+const passes = ([bill, want]) => { const r = run(bill); return !r.error && pyDict(r.shares) === pyDict(new Map(Object.entries(want))); };
+
+const clone = b => ({people: [...b.people], items: b.items.map(i => ({...i, who: [...i.who]})), svc: b.svc});
+let sel = 1, state = clone(TESTS[0].checks[0][0]);
+
+function drawTests() {
+  TESTS.forEach((t, ti) => {
+    const ok = t.checks.every(passes), pill = $('pill' + ti);
+    pill.className = `pill ${ok ? 'ok' : 'bad'}`; pill.textContent = ok ? 'passes' : 'fails';
+  });
+  document.querySelectorAll('[data-ex]').forEach(el => el.classList.toggle('on', +el.dataset.ex === sel));
+}
+function drawItems() {
+  $('items').innerHTML = state.items.map((it, i) => {
+    const names = [...new Set([...state.people, ...it.who])];
+    const togs = names.map(p => {
+      const on = it.who.includes(p), gone = on && !state.people.includes(p);
+      return `<button class="tog${on ? ' on' : ''}${gone ? ' gone' : ''}" data-i="${i}" data-p="${esc(p)}">${esc(p)}</button>`;
+    }).join('');
+    return `<div class="row"><input data-name="${i}" value="${esc(it.name)}" aria-label="Item"><input class="price" data-price="${i}" value="${it.price}" inputmode="numeric" aria-label="Price in pence"><button class="x" data-del="${i}" aria-label="Remove item">×</button></div><div class="who">${togs}</div>`;
+  }).join('');
+}
+function drawOut() {
+  const r = run(state);
+  $('out').innerHTML = r.error
+    ? `<div class="err">${esc(r.error)}</div><p class="note">Someone shares an item but isn't in the people list.</p>`
+    : [...r.shares].map(([p, v]) => `<div class="pay"><span>${esc(p)}</span><b>${v}p</b></div>`).join('') || '<p class="note">Nobody to pay.</p>';
+}
+function drawAll() {
+  $('loaded').textContent = sel ? `example ${sel}` : 'your bill';
+  $('people').value = state.people.join(', ');
+  $('svc').value = state.svc;
+  drawItems(); drawOut(); drawTests();
+}
+const edited = () => { sel = null; $('loaded').textContent = 'your bill'; drawOut(); drawTests(); };
+
+$('tlist').addEventListener('click', e => {
+  const t = e.target.closest('.test'); if (!t) return;
+  const hit = e.target.closest('[data-ex]');
+  const ex = hit ? EX[+hit.dataset.ex - 1] : EX.find(x => x.t === +t.dataset.t);
+  sel = ex.n;
+  state = clone(TESTS[ex.t].checks[ex.c][0]);
+  drawAll();
+});
+$('people').addEventListener('input', e => { state.people = e.target.value.split(',').map(s => s.trim()).filter(Boolean); drawItems(); edited(); });
+$('svc').addEventListener('input', e => { const v = e.target.value.trim(), x = v === '' ? 0 : Number(v); if (Number.isFinite(x)) { state.svc = x; edited(); } });
+const FOODS = ['Chips', 'Olives', 'Garlic bread', 'Soup', 'Burger', 'Curry', 'Risotto', 'Lasagne', 'Fish tacos', 'Ramen', 'Salad', 'Dumplings', 'Falafel', 'Nachos', 'Pizza', 'Steak', 'Brownie', 'Ice cream', 'Cheesecake', 'Lemonade', 'Coffee', 'Tea', 'Wine', 'Beer', 'Onion rings', 'Halloumi', 'Calamari', 'Tiramisu', 'Pancakes', 'Hummus'];
+$('addi').addEventListener('click', () => {
+  const unused = FOODS.filter(f => !state.items.some(it => it.name === f));
+  const pool = unused.length ? unused : FOODS;
+  state.items.push({name: pool[Math.floor(Math.random() * pool.length)], price: 100, who: [...state.people]});
+  drawItems(); edited();
+});
+$('items').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.del !== undefined) state.items.splice(+b.dataset.del, 1);
+  else { const it = state.items[+b.dataset.i], k = it.who.indexOf(b.dataset.p); k < 0 ? it.who.push(b.dataset.p) : it.who.splice(k, 1); }
+  drawItems(); edited();
+});
+$('items').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.name !== undefined) state.items[+t.dataset.name].name = t.value;
+  if (t.dataset.price !== undefined) { if (!/^-?\d+$/.test(t.value.trim())) return; state.items[+t.dataset.price].price = +t.value.trim(); }
+  edited();
+});
+
+drawAll();
+}
+</script>
+</body>
+</html>
