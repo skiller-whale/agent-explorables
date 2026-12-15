@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Removing feature flags · Uber AutoClean</title>
+  <link rel="stylesheet" href="../specs-and-plans/conversation.css">
+  <link rel="stylesheet" href="../hooks/harness.css">
+  <link rel="stylesheet" href="migration.css">
+  <link rel="stylesheet" href="removing-feature-flags.css">
+</head>
+<body>
+<div id="fit"><div id="stage">
+  <header>
+    <h1>Removing feature flags <span>· Uber AutoClean</span></h1>
+    <div id="dots" class="dots" role="group" aria-label="Jump to a step"></div>
+  </header>
+  <main id="main" data-view="queue">
+    <nav class="panel workflow-nav" aria-labelledby="workflow-heading">
+      <h2 class="label" id="workflow-heading">AutoClean workflow</h2>
+      <ol id="workflow">
+        <li><a data-phase="select">Select a flag<small>Scheduled job · Flipr</small></a></li>
+        <li><a data-phase="trace">Trace and inline<small>Cleanup agent</small></a></li>
+        <li><a data-phase="simplify">Simplify with Codemods<small>Python rules · PolyglotPiranha</small></a></li>
+        <li><a data-phase="ci">Run CI and fix failures<small>CI and scoped fixers</small></a></li>
+        <li><a data-phase="review">Agentic review<small>CodeCourt</small></a></li>
+        <li><a data-phase="owner">Human review<small>Owning team</small></a></li>
+      </ol>
+    </nav>
+    <section class="panel queue-view" aria-labelledby="rollout-heading">
+      <h2 class="label" id="rollout-heading">Flipr rollout records</h2>
+      <table id="rollouts">
+        <thead><tr><th scope="col">Flag</th><th scope="col">Enabled for</th><th scope="col">Rollout</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">batch_receipts</th><td><meter min="0" max="100" value="50" aria-label="Enabled for 50 percent"></meter>50%</td><td>Experiment running</td></tr>
+          <tr id="eta"><th scope="row">show_delivery_eta</th><td><meter min="0" max="100" value="25" aria-label="Enabled for 25 percent"></meter>25%</td><td>Rolling out</td></tr>
+          <tr id="processor"><th scope="row">use_new_processor</th><td><meter min="0" max="100" value="100" aria-label="Enabled for 100 percent"></meter>100%</td><td>Permanently on</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="panel queue-view closeup" aria-labelledby="scan-heading">
+      <h2 class="label" id="scan-heading">Scheduled job · pseudocode</h2>
+      <pre id="scan"><code><span class="t-k">for</span> flag <span class="t-k">in</span> flipr.rollouts():
+    <span class="t-k">if</span> flag.is_permanent:
+        queue.add(flag.name, flag.value)</code></pre>
+      <h2 class="label">Cleanup queue</h2>
+      <p id="empty-queue">Waiting for the scan</p>
+      <div id="job" hidden>
+        <dl>
+          <dt>Flag</dt><dd>use_new_processor</dd>
+          <dt>Keep</dt><dd class="t-k">True</dd>
+          <dt>Status</dt><dd id="job-status"></dd>
+        </dl>
+      </div>
+    </section>
+    <section class="panel work-view closeup" aria-labelledby="repo-heading">
+      <h2 class="label" id="repo-heading">Repository excerpts</h2>
+      <div id="sources"></div>
+    </section>
+    <section class="panel work-view" aria-labelledby="activity-heading">
+      <h2 class="label" id="activity-heading">Agent and tools</h2>
+      <dl id="activity"></dl>
+    </section>
+  </main>
+  <nav aria-label="Step navigation">
+    <button id="back" type="button" title="Previous step (←)" aria-label="Previous step">←</button>
+    <button id="next" type="button" title="Next step (→)" aria-label="Next step">→</button>
+    <span id="where" aria-live="polite"></span>
+    <span id="credit">Illustrative run · <a href="https://www.uber.com/us/en/blog/ai-code-cleanup/">Uber Engineering ↗</a></span>
+  </nav>
+  <div id="bubble" role="button" tabindex="0" hidden></div>
+</div></div>
+<script type="module" src="removing-feature-flags.js"></script>
+</body>
+</html>
