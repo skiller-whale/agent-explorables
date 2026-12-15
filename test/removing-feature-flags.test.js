@@ -55,14 +55,10 @@ test("A coach can follow the flag across callers, through CI repair and back to 
     await next();
     assert.match(await sourceLine(), /return process_order\(order, True\)/);
     await next();
-    assert.equal(await activeEntry(), "retry_failed_orders");
-    await next();
     assert.match(await sourceLine(), /process_order\(order, True\)/);
     assert.equal(await page.evaluate('document.querySelector("#sources figure:first-child .add")'), null);
     assert.equal((await text("#sources .del")).trim(), "process_order(order, use_new)");
     assert.match(await text("#sources figure:last-child"), /use_new = True/);
-    await next();
-    assert.equal(await activeEntry(), "Propagate its value");
     await next();
     assert.equal((await sourceLine()).trim(), "if True:");
     assert.match(await text("#sources figure:first-child"), /def process_order\(order, use_new_processor\)/);
