@@ -89,11 +89,17 @@ hr{border:0;border-top:2px dashed #cfc9be;margin:18px 0 10px}
 .test{cursor:default}
 .test:hover{border-color:transparent}
 .mid{min-height:0;display:flex;flex-direction:column;gap:14px;overflow:auto;padding-bottom:4px}
-.explain{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:16px 18px}
-.explain h3{margin:0 0 8px;font-size:20px;line-height:1.15;font-weight:800;letter-spacing:-.01em}
+.explain{background:light-dark(#e6eefc,#132a52);color:light-dark(#10192b,#fff);border-radius:18px;box-shadow:var(--shadow);padding:16px 18px}
+.explain h3{margin:0 0 8px;font-size:20px;line-height:1.15;font-weight:600;letter-spacing:-.01em}
 .explain p{margin:0 0 10px;font-size:15px;line-height:1.5}
 .explain p:last-child{margin-bottom:0}
+.explain.intro p{font-size:16px}
+.explain summary{color:light-dark(#2f5fc4,#cfe0ff)}
+.explain .go{font:700 15px Figtree,sans-serif;color:light-dark(#2f5fc4,#cfe0ff);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;min-height:28px}
+.explain .go:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .explain .lab{color:var(--soft)}
+.explain details{border-top-color:light-dark(#b9cdf0,#2c4a80)}
+.explain h4{color:inherit;font-weight:500}
 .explain code{font:500 13.5px 'IBM Plex Mono',monospace;background:light-dark(#efebe4,#2a2930);border-radius:4px;padding:1px 4px}
 .chg{background:rgb(229 192 123/.14)}
 mark{background:rgb(229 192 123/.32);color:inherit;border-radius:3px;outline:1px solid rgb(229 192 123/.6)}
@@ -109,7 +115,7 @@ mark{background:rgb(229 192 123/.32);color:inherit;border-radius:3px;outline:1px
 .tbar .pill.key{color:#fff;background:var(--accent);margin-right:0}
 h4{margin:16px 0 4px;font-size:15px;font-weight:800;color:var(--ink)}
 details{border-top:1px solid var(--line);margin-top:4px;padding-top:10px}
-summary{font-weight:700;font-size:15px;cursor:pointer;color:var(--accent);min-height:28px}
+summary{font-weight:500;font-size:15px;cursor:pointer;color:var(--accent);min-height:28px}
 summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 details p{margin:8px 0 0}
 #calc h2{margin:0;padding:0 4px 8px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
@@ -138,7 +144,7 @@ details p{margin:8px 0 0}
 </div>
 </div>
 </div>
-<div class="card" id="code"><h2>Mutant Code <small>split.py</small></h2><div class="scroll"><pre id="cpre"></pre></div></div>
+<div class="card" id="code"><h2><span id="codetitle">Mutant Code</span> <small>split.py</small></h2><div class="scroll"><pre id="cpre"></pre></div></div>
 </main>
 <script>
 {
@@ -218,6 +224,21 @@ const fromFloat = x => { let d = 1n; while (!Number.isInteger(x)) { x *= 2; d *=
 const HEAD_CODE = `def split_bill(bill):
     """What each person pays, in pence."""`;
 
+const ORIGINAL_CODE = `    multiplier = 1 + Fraction(bill.service_percent) / 100
+
+    exact = {person: Fraction(0) for person in bill.people}
+    for item in bill.items:
+        for person in item.shared_by:
+            exact[person] += Fraction(item.price, len(item.shared_by)) * multiplier
+    shares = {person: floor(amount) for person, amount in exact.items()}
+
+    total = floor(sum(item.price for item in bill.items) * multiplier + Fraction(1, 2))
+    leftover = total - sum(shares.values())
+    for person in bill.people[:leftover]:
+        shares[person] += 1
+
+    return shares`;
+
 const MUTANTS = [
  {name: 'Floats',
   tests: [4],
@@ -226,7 +247,7 @@ const MUTANTS = [
     `The original code correctly calculates 350p × 115% = 402.5p, then rounds up to 403p.`,
   ],
   mutant: [
-    `The mutant code inappropriately uses floating points for financial calculations. Instead of 402.5p, it arrives at 402.49999999999994p and then rounds down to 402p.`,
+    `The mutant code inappropriately uses floating-point numbers for financial calculations. Instead of 402.5p, it arrives at 402.49999999999994p and then rounds down to 402p.`,
     `This is critical behaviour and our tests should catch this, but they don't.`,
   ],
   why: [
@@ -349,7 +370,7 @@ function renderTests(top) {
   $('tests').querySelector('.scroll').scrollTop = 0;
 }
 
-$('tabs').innerHTML = MUTANTS.map((m, i) => `<button class="tab" data-m="${i}" role="tab"><b>Mutant ${i + 1}</b>${m.name}</button>`).join('');
+$('tabs').innerHTML = `<button class="tab" data-m="-1" role="tab">Introduction</button>` + MUTANTS.map((m, i) => `<button class="tab" data-m="${i}" role="tab"><b>Mutant ${i + 1}</b>${m.name}</button>`).join('');
 
 const key = sh => [...sh].map(([k, v]) => `${k}:${v}`).join(',');
 const clone = b => ({people: [...b.people], items: b.items.map(i => ({...i, who: [...i.who]})), svc: b.svc});
@@ -358,18 +379,28 @@ let cur = 0, state;
 const FOODS = ['Chips', 'Olives', 'Garlic bread', 'Soup', 'Burger', 'Curry', 'Risotto', 'Lasagne', 'Fish tacos', 'Ramen', 'Salad', 'Dumplings', 'Falafel', 'Nachos', 'Pizza', 'Steak', 'Brownie', 'Ice cream', 'Cheesecake', 'Lemonade', 'Coffee', 'Tea', 'Wine', 'Beer', 'Onion rings', 'Halloumi', 'Calamari', 'Tiramisu', 'Pancakes', 'Hummus'];
 
 function select(i) {
+  document.querySelectorAll('.tab').forEach(t => { const on = +t.dataset.m === i; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
+  $('explain').classList.toggle('intro', i < 0);
+  $('calc').hidden = i < 0;
+  if (i < 0) {
+    $('explain').innerHTML = `<p>Here are two 'mutants' an agent found.</p><p>A mutant is a variant of the code which is broken in some way, but still passes the tests.</p><button class="go" id="go">Show me the mutant</button>`;
+    $('go').addEventListener('click', () => select(0));
+  }
+  $('codetitle').textContent = i < 0 ? 'Code' : 'Mutant Code';
   cur = i;
   const m = MUTANTS[i];
-  document.querySelectorAll('.tab').forEach(t => { const on = +t.dataset.m === i; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
+  if (i >= 0) {
   const paras = ps => ps.map(t => `<p>${esc(t)}</p>`).join('');
   $('explain').innerHTML = `<h3>Mutant ${i + 1}: ${esc(m.name)}</h3><p>${esc(m.intro)}</p><h4>What the original code does</h4>${paras(m.original)}<h4>What the mutant code does</h4>${paras(m.mutant)}`
     + `<details><summary>Why don't the tests catch this?</summary>${paras(m.why)}</details>`;
-  renderTests(m.tests);
-  $('cpre').innerHTML = block(HEAD_CODE + '\n' + m.code, 1);
+  }
+  renderTests(i < 0 ? [] : m.tests);
+  $('cpre').innerHTML = block(HEAD_CODE + '\n' + (i < 0 ? ORIGINAL_CODE : m.code), 1);
   TESTS.forEach((t, ti) => {
     const ok = t.checks.every(([bill, want]) => { const r = run(bill, i); return !r.error && key(r.shares) === key(new Map(Object.entries(want))); });
     const pill = $('pill' + ti); pill.className = `pill ${ok ? 'ok' : 'bad'}`; pill.textContent = ok ? 'passes' : 'fails';
   });
+  if (i < 0) return;
   state = clone(m.bill);
   drawAll();
 }
@@ -420,7 +451,7 @@ $('items').addEventListener('input', e => {
   drawOut();
 });
 
-select(0);
+select(-1);
 
 }
 </script>
