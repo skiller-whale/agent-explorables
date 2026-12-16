@@ -20,3 +20,4 @@ modules/refactoring-and-migrating/enzyme-to-rtl.html
 modules/refactoring-and-migrating/removing-feature-flags.html
 modules/testing/bill-splitter.html
 modules/testing/mutants.html
+modules/testing/properties.html

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill properties explainer</title>
+<meta name="claude:search" content="An explainer for property-based testing on a small Python bill-splitting function. A list of expandable properties sits on the left; running one generates random bills on a receipt in the middle, and when a property fails it shrinks the bill step by step to a minimal failing example. The function itself is on the right.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ece8e1,#141318);--card:light-dark(#fbfaf7,#1e1d23);--ink:light-dark(#1d1b22,#ecebf0);--soft:light-dark(#6f6a73,#9a96a3);
+--line:light-dark(#e4dfd6,#2d2b33);--code:#1f1d2b;--codeink:#e6e3f0;--accent:#3b6fe0;--accentsoft:light-dark(#e3ebfc,#22304f);
+--ok:light-dark(#1f8a52,#5ccf8f);--okbg:light-dark(#e1f3e8,#163323);--bad:light-dark(#c8333f,#ff7b86);--badbg:light-dark(#fbe4e6,#3a1a1e);
+--paper:light-dark(#fffefb,#eeebe3);--paperink:#24212a;--shadow:0 1px 2px rgb(0 0 0/.06),0 8px 24px rgb(0 0 0/.07)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{padding:20px max(2.5vw,16px) 6px;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(28px,3.2vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+header p{margin:0;color:var(--soft)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.8fr) minmax(0,.95fr);gap:16px;padding:14px max(2.5vw,16px) 18px}
+.card{min-height:0;display:flex;flex-direction:column;background:var(--card);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.card h2{margin:0;padding:14px 18px 10px;font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.card h2 small{font:500 13px 'IBM Plex Mono',monospace;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll{flex:1;min-height:0;overflow:auto;padding:0 12px 14px}
+pre{margin:0;font:12.5px/1.65 'IBM Plex Mono',ui-monospace,monospace;--g:4.5ch}
+.ln{display:block;position:relative;white-space:pre-wrap;padding-left:calc(var(--g) + var(--ind)*1ch + 2ch);text-indent:-2ch}
+.lno{position:absolute;left:0;width:2.5ch;text-align:right;text-indent:0;color:var(--soft);opacity:.75;user-select:none}
+#code .lno{color:#8a8698}
+.k{color:#c678dd}.s{color:#98c379}.c{color:#8a8698;font-style:italic}.n{color:#e5a35c}.f{color:#61afef}
+#props .k{color:light-dark(#8a3fb8,#c678dd)}#props .s{color:light-dark(#3b7d22,#98c379)}#props .n{color:light-dark(#b0620e,#e5a35c)}#props .f{color:light-dark(#2a64c8,#61afef)}#props .c{color:var(--soft)}
+.ln.hit{background:var(--badbg);border-radius:4px}
+details{border-radius:12px;margin-bottom:8px;border:2px solid transparent;background:light-dark(#f4f1ec,#25242b)}
+details.sel{border-color:var(--accent);background:var(--accentsoft)}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;min-height:44px;flex-wrap:wrap}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'';width:7px;height:7px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px}
+details[open]>summary::before{transform:rotate(45deg)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+summary b{font-weight:600;margin-right:auto}
+details pre{padding:0 10px 10px 8px}
+.pill{font:700 12px Figtree,sans-serif;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--okbg)}.pill.bad{color:var(--bad);background:var(--badbg)}
+.pill.idle{color:var(--soft);background:light-dark(#e8e3da,#302e37)}.pill.run{color:#fff;background:var(--accent)}
+.go{font:600 13px Figtree,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:4px 12px;cursor:pointer;min-height:32px}
+.go:hover{border-color:var(--accent)}
+[hidden]{display:none!important}
+.slot{display:grid;align-items:center}
+.slot>*{grid-area:1/1;min-height:40px}
+.off{visibility:hidden}
+.shrink{background:var(--bad);border-color:var(--bad);color:#fff}
+.shrink:hover{border-color:var(--bad);filter:brightness(1.08)}
+.go:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#setup summary b{font-weight:500;color:var(--soft)}
+#code{background:var(--code);color:var(--codeink)}
+#code h2 small{color:#8a8698}
+#code pre{padding:6px 8px}
+#code h2{justify-content:flex-start;gap:4px;padding:10px 12px 8px}
+.rt{font:700 15px Figtree,sans-serif;border:0;background:none;color:inherit;opacity:.55;padding:6px 10px;border-radius:8px;min-height:36px;cursor:pointer}
+.rt small{font:500 13px 'IBM Plex Mono',monospace;margin-left:4px}
+.rt.on{opacity:1;background:rgb(127 127 127/.18)}
+.rt:disabled{opacity:.25;cursor:default}
+.rt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#code.shr-on{background:var(--card);color:var(--ink)}
+#after{padding-top:6px}
+#after p{margin:0 0 12px}
+#after .slot{justify-items:start;margin-bottom:12px}
+#steps{margin:0 0 14px;padding-left:1.8em;font-size:15px}
+#steps li{padding:1px 0}
+#steps li:last-child{font-weight:600}
+#run{background:none;box-shadow:none;overflow:visible}
+.mid{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:0 2px 8px}
+.status{flex:none;height:96px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:12px;background:var(--card);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow)}
+#st-t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#st-s{grid-row:2;color:var(--soft);font-size:14px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.status .bar{grid-column:1/-1}
+.rcpt{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 2px 4px}
+.bar{height:6px;border-radius:99px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.status.bad .bar i{background:var(--bad)}.status.ok .bar i{background:var(--ok)}
+.paper{background:var(--paper);color:var(--paperink);border-radius:6px 6px 0 0;box-shadow:var(--shadow);padding:18px 18px 26px;font:15px/1.6 'IBM Plex Mono',monospace;
+ -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x;
+ mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x}
+.paper.fresh{animation:flash .35s}
+@keyframes flash{from{background:light-dark(#e3ebfc,#d6def0)}}
+.lab{font:600 12px Figtree,sans-serif;color:#857f88;display:block}
+.it{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.who{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.tog{font:600 12px Figtree,sans-serif;background:var(--paperink);color:#fff;border-radius:99px;padding:1px 9px}
+.ppl{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}
+.ppl .tog{background:none;color:var(--paperink);border:1px solid #cfc9be}
+.then{margin-top:10px;padding:6px 10px;border-radius:6px;background:#efe9df;font-size:14px}
+hr{border:0;border-top:2px dashed #cfc9be;margin:14px 0 8px}
+table{width:100%;border-collapse:collapse;font:15px/1.8 'IBM Plex Mono',monospace}
+th{font:600 12px Figtree,sans-serif;color:#857f88;text-align:right;padding-left:10px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td{text-align:right;padding-left:10px}
+tr.bad td{color:#c8333f;font-weight:600}
+.pill{min-width:5.6em;text-align:center}
+.empty{color:#857f88;font:14px Figtree,sans-serif;margin:6px 0 0}
+.fx{background:var(--code);color:var(--codeink);border-radius:10px;padding:12px 14px;margin:0;white-space:pre-wrap;overflow-x:auto}
+.fx .e{color:#ff7b86}
+@media(max-width:1000px){html,body{height:auto}body{display:block}main{grid-template-columns:minmax(0,1fr)}#props .scroll{max-height:70vh}.mid{height:90vh}}
+@media(prefers-reduced-motion:reduce){.paper.fresh{animation:none}.bar i,summary::before{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Properties of a bill</h1>
+<p>Each property runs against 1,000 random bills.</p>
+</header>
+<main>
+<div class="card" id="props"><h2>Properties <small>test_properties.py</small></h2><div class="scroll" id="plist"></div></div>
+<div class="card" id="run"><h2>Current example <small id="which"></small></h2><div class="mid">
+<div class="status" id="status"><div id="st-t"></div><div id="st-s"></div>
+<div class="bar"><i id="st-b"></i></div></div>
+<div class="rcpt"><div class="paper" id="paper" hidden></div></div>
+</div></div>
+<div class="card" id="code"><h2 role="tablist"><button class="rt on" id="rt-code" role="tab">Code<small>split.py</small></button><button class="rt" id="rt-shr" role="tab" disabled>Shrinking</button></h2>
+<div class="scroll" id="codepane"><pre id="cpre"></pre></div>
+<div class="scroll" id="after" hidden><p id="shr-msg"></p>
+<div class="slot"><button class="go shrink off" id="shrink">Shrink this example</button><button class="go off" id="skip">Skip ahead</button></div>
+<ol id="steps"></ol><div id="fxbox"></div></div></div>
+</main>
+<script>
+{
+/*ENGINE*/
+const NAMES = ["Ann", "Ben", "Cat", "Dan", "Eve"];
+const FOODS = ["Chips", "Olives", "Soup", "Curry", "Ramen", "Pizza", "Steak", "Salad", "Nachos", "Brownie", "Wine", "Tea"];
+
+/* Exact fractions, as Python's Fraction */
+const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+const F = (n, d = 1n) => { n = BigInt(n); d = BigInt(d); if (d < 0n) { n = -n; d = -d; } const g = gcd(n, d) || 1n; return {n: n / g, d: d / g}; };
+const add = (a, b) => F(a.n * b.d + b.n * a.d, a.d * b.d);
+const sub = (a, b) => F(a.n * b.d - b.n * a.d, a.d * b.d);
+const mul = (a, b) => F(a.n * b.n, a.d * b.d);
+const lt = (a, b) => a.n * b.d < b.n * a.d;
+const floorF = a => { let q = a.n / a.d; if (a.n % a.d !== 0n && a.n < 0n) q -= 1n; return q; };
+const absF = a => F(a.n < 0n ? -a.n : a.n, a.d);
+const showF = a => a.d === 1n ? String(a.n) : `${a.n}/${a.d}`;
+const dec = a => { const x = Number(a.n) / Number(a.d); return Number.isInteger(x) ? String(x) : x.toFixed(2).replace(/0$/, ''); };
+
+/* split_bill, line for line */
+const multiplier = b => add(F(1), F(b.svc, 100));
+function split(b) {
+  const m = multiplier(b), exact = new Map(b.people.map(p => [p, F(0)]));
+  for (const it of b.items) for (const p of it.who) exact.set(p, add(exact.get(p), mul(F(it.price, it.who.length), m)));
+  const shares = new Map([...exact].map(([p, a]) => [p, floorF(a)]));
+  const total = floorF(add(mul(F(b.items.reduce((s, it) => s + it.price, 0)), m), F(1, 2)));
+  const leftover = total - [...shares.values()].reduce((s, v) => s + v, 0n);
+  for (const p of b.people.slice(0, Number(leftover))) shares.set(p, shares.get(p) + 1n);
+  return new Map([...shares].map(([p, v]) => [p, Number(v)]));
+}
+const exactShare = (b, p) => b.items.filter(it => it.who.includes(p)).reduce((s, it) => add(s, mul(F(it.price, it.who.length), multiplier(b))), F(0));
+
+/* Random choices, leaning towards small and boundary values as Hypothesis does */
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const int = (r, lo, hi) => { const u = r(); if (u < .1) return lo; if (u < .15) return hi; if (u < .45) return Math.min(hi, lo + Math.floor(r() * 11)); return lo + Math.floor(r() * (hi - lo + 1)); };
+const sample = (r, arr, k) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, k); };
+function genBill(r) {
+  const people = sample(r, NAMES, int(r, 1, 5));
+  const names = sample(r, FOODS, int(r, 0, 6));
+  const items = names.map(name => ({name, price: int(r, 1, 5000), who: sample(r, people, int(r, 1, people.length))}));
+  return {people, items, svc: int(r, 0, 25)};
+}
+const clone = b => ({people: [...b.people], items: b.items.map(i => ({...i, who: [...i.who]})), svc: b.svc});
+
+/* Shrinking: every way to make a bill a little simpler */
+function* shrinkBill(b) {
+  for (let i = 0; i < b.items.length; i++) { const c = clone(b); c.items.splice(i, 1); yield [c, `Removed ${b.items[i].name}`]; }
+  if (b.people.length > 1) for (const p of b.people) {
+    const c = clone(b); c.people = c.people.filter(x => x !== p);
+    c.items = c.items.map(it => ({...it, who: it.who.filter(x => x !== p)})).filter(it => it.who.length);
+    yield [c, `Removed ${p}`];
+  }
+  for (let i = 0; i < b.items.length; i++) if (b.items[i].who.length > 1) for (const p of b.items[i].who) {
+    const c = clone(b); c.items[i].who = c.items[i].who.filter(x => x !== p); yield [c, `Took ${p} off ${b.items[i].name}`];
+  }
+  if (b.items.some(it => it.price > 1) && b.svc > 0) { const c = clone(b); c.items.forEach(it => it.price = 1); c.svc = 0; yield [c, 'Set prices to 1p and service to 0%']; }
+  if (b.items.some(it => it.price > 1) || b.svc > 0) { const c = clone(b); c.items.forEach(it => it.price = Math.max(1, it.price >> 1)); c.svc >>= 1; yield [c, 'Halved prices and service']; }
+  for (const t of smaller(b.svc, 0)) { const c = clone(b); c.svc = t; yield [c, `Service ${b.svc}% → ${t}%`]; }
+  for (let i = 0; i < b.items.length; i++) for (const q of smaller(b.items[i].price, 1)) {
+    const c = clone(b); c.items[i].price = q; yield [c, `${b.items[i].name} ${b.items[i].price}p → ${q}p`];
+  }
+  const ord = [...b.people].sort((p, q) => NAMES.indexOf(p) - NAMES.indexOf(q));
+  if (ord.join() !== b.people.join()) { const c = clone(b); c.people = ord; yield [c, `Sorted people: ${ord.join(', ')}`]; }
+  for (const p of b.people) {
+    const to = NAMES.find(n => NAMES.indexOf(n) < NAMES.indexOf(p) && !b.people.includes(n));
+    if (!to) continue;
+    const c = clone(b), sw = x => x === p ? to : x;
+    c.people = c.people.map(sw); c.items.forEach(it => it.who = it.who.map(sw));
+    yield [c, `Renamed ${p} to ${to}`];
+  }
+}
+function smaller(x, lo) { const out = []; for (const t of [lo, lo + Math.floor((x - lo) / 8), lo + Math.floor((x - lo) / 2), x - 1]) if (t >= lo && t < x && !out.includes(t)) out.push(t); return out; }
+
+const PROPS = [
+ {name: 'test_shares_add_up_to_the_total', title: 'Shares add up to the total',
+  src: `@given(bills())
+def test_shares_add_up_to_the_total(bill):
+    # The shares add up to the bill's total, to the nearest penny.
+    shares = split_bill(bill)
+    exact_total = sum(exact_share(bill, person) for person in bill.people)
+    assert abs(sum(shares.values()) - exact_total) <= Fraction(1, 2)`,
+  check(b) {
+    const s = split(b), exact = b.people.reduce((t, p) => add(t, exactShare(b, p)), F(0));
+    const sum = [...s.values()].reduce((t, v) => t + v, 0), diff = absF(sub(F(sum), exact));
+    return {cols: exactCols(b, s), fail: lt(F(1, 2), diff) && {line: 'assert abs(sum(shares.values()) - exact_total) <= Fraction(1, 2)', e: `assert ${showF(diff)} <= 1/2`}};
+  }},
+ {name: 'test_nobody_pays_a_negative_amount', title: 'Nobody pays a negative amount',
+  src: `@given(bills())
+def test_nobody_pays_a_negative_amount(bill):
+    # Nobody is ever paid to eat.
+    for pence in split_bill(bill).values():
+        assert pence >= 0`,
+  check(b) {
+    const s = split(b), who = b.people.find(p => s.get(p) < 0);
+    return {cols: exactCols(b, s), fail: who && {line: 'assert pence >= 0', e: `assert ${s.get(who)} >= 0`, who}};
+  }},
+ {name: 'test_item_order_does_not_matter', title: 'Item order doesn’t matter', extra: {name: 'random', lo: 0, hi: 2 ** 31}, fixed: true,
+  src: `@given(bills(), st.randoms())
+def test_item_order_does_not_matter(bill, random):
+    # Listing the items in a different order gives the same split.
+    shuffled = Bill(bill.people, random.sample(bill.items, len(bill.items)), bill.service_percent)
+    assert split_bill(shuffled) == split_bill(bill)`,
+  check(b, x) {
+    const c = clone(b); c.items = sample(rng(x), c.items, c.items.length);
+    const s = split(b), t = split(c), who = b.people.find(p => s.get(p) !== t.get(p));
+    return {cols: [['Listed', s], ['Shuffled', t]], then: `Shuffled order: ${c.items.map(i => i.name).join(', ') || 'no items'}`,
+      fail: who && {line: 'assert split_bill(shuffled) == split_bill(bill)', e: `assert ${pyShares(t)} == ${pyShares(s)}`, who}};
+  }},
+ {name: 'test_people_who_had_nothing_pay_nothing', title: 'People who had nothing pay nothing',
+  src: `@given(bills())
+def test_people_who_had_nothing_pay_nothing(bill):
+    # Someone who shared no items pays nothing.
+    shares = split_bill(bill)
+    for person in bill.people:
+        if not any(person in item.shared_by for item in bill.items):
+            assert shares[person] == 0`,
+  check(b) {
+    const s = split(b), who = b.people.find(p => !b.items.some(it => it.who.includes(p)) && s.get(p) !== 0);
+    return {cols: exactCols(b, s), fail: who && {line: 'assert shares[person] == 0', e: `assert ${s.get(who)} == 0`, who}};
+  }},
+];
+function exactCols(b, s) { return [['Exact', new Map(b.people.map(p => [p, dec(exactShare(b, p))]))], ['Pays', s]]; }
+const pyShares = s => `{${[...s].map(([p, v]) => `'${p}': ${v}`).join(', ')}}`;
+
+/* One run of a property: examples until the caller stops at 1,000, then shrink the first failure */
+function* engine(prop, seed) {
+  const r = rng(seed), gen = () => ({b: genBill(r), x: prop.extra ? int(r, prop.extra.lo, prop.extra.hi) : null});
+  const test = a => prop.check(a.b, a.x);
+  for (let i = 1; ; i++) {
+    let cur = gen(), res = test(cur);
+    yield {t: 'ex', i, a: cur, res};
+    if (!res.fail) continue;
+    let tried = 0, kept = 0, more = true;
+    while (more) {
+      more = false;
+      for (const [cand, label] of shrinkArgs(prop, cur)) {
+        tried++;
+        const cr = test(cand);
+        if (cr.fail) { cur = cand; res = cr; kept++; yield {t: 'kept', a: cur, res, label, tried, kept, i}; more = true; break; }
+        yield {t: 'try', tried, kept, i};
+      }
+    }
+    yield {t: 'done', ok: false, a: cur, res, tried, kept, i};
+    return;
+  }
+}
+function* shrinkArgs(prop, a) {
+  for (const [b, label] of shrinkBill(a.b)) yield [{b, x: a.x}, label];
+  if (prop.extra && !prop.fixed) {
+    for (const y of smaller(a.x, prop.extra.lo)) yield [{b: a.b, x: y}, `${prop.extra.name} ${a.x} → ${y}`];
+    if (a.x > prop.extra.lo) for (const [b, label] of shrinkBill(a.b)) yield [{b, x: prop.extra.lo + ((a.x - prop.extra.lo) >> 1)}, `${label}, and halved ${prop.extra.name}`];
+  }
+}
+/*END*/
+
+const CODE = `from dataclasses import dataclass
+from fractions import Fraction
+from math import floor
+
+@dataclass
+class Item:
+    name: str
+    price: int  # pence
+    shared_by: list[str]
+
+@dataclass
+class Bill:
+    people: list[str]
+    items: list[Item]
+    service_percent: int = 0
+
+def split_bill(bill):
+    """What each person pays, in pence."""
+    multiplier = 1 + Fraction(bill.service_percent) / 100
+
+    exact = {person: Fraction(0) for person in bill.people}
+    for item in bill.items:
+        for person in item.shared_by:
+            exact[person] += Fraction(item.price, len(item.shared_by)) * multiplier
+    shares = {person: floor(amount) for person, amount in exact.items()}
+
+    total = floor(sum(item.price for item in bill.items) * multiplier + Fraction(1, 2))
+    leftover = total - sum(shares.values())
+    for person in bill.people[:leftover]:
+        shares[person] += 1
+
+    return shares`;
+
+const SETUP = `from fractions import Fraction
+from hypothesis import given, strategies as st
+from split import Bill, Item, split_bill
+
+NAMES = ["Ann", "Ben", "Cat", "Dan", "Eve"]
+FOODS = ["Chips", "Olives", "Soup", "Curry", "Ramen", "Pizza",
+         "Steak", "Salad", "Nachos", "Brownie", "Wine", "Tea"]
+
+@st.composite
+def bills(draw):
+    # A random bill: 1-5 people, up to 6 items, each shared by some of them.
+    people = draw(st.lists(st.sampled_from(NAMES), min_size=1, max_size=5, unique=True))
+    items = draw(st.lists(
+        st.builds(
+            Item,
+            name=st.sampled_from(FOODS),
+            price=st.integers(1, 5000),
+            shared_by=st.lists(st.sampled_from(people), min_size=1, unique=True),
+        ),
+        max_size=6,
+        unique_by=lambda item: item.name,
+    ))
+    service = draw(st.integers(0, 25))
+    return Bill(people, items, service)
+
+def exact_share(bill, person):
+    # Someone's share before rounding.
+    multiplier = 1 + Fraction(bill.service_percent, 100)
+    return sum(
+        (Fraction(item.price, len(item.shared_by)) * multiplier
+         for item in bill.items if person in item.shared_by),
+        Fraction(0),
+    )`;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KW = /^(from|import|def|return|for|in|assert|if|not|and|or|class|lambda)$/;
+function hl(line) {
+  const re = /("""[^"]*"""|"[^"]*"|#.*$|\b\d+(?:\.\d+)?\b|\b(?:from|import|def|return|for|in|assert|if|not|and|or|class|lambda)\b|\b(?:Fraction|floor|sum|len|abs|any|split_bill|exact_share|bills|Bill|Item|given|dataclass)\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    const t = m[0], c = t[0] === '"' ? 's' : t[0] === '#' ? 'c' : /\d/.test(t[0]) ? 'n' : KW.test(t) ? 'k' : 'f';
+    out += `<span class="${c}">${esc(t)}</span>`;
+    last = m.index + t.length;
+  }
+  return out + esc(line.slice(last));
+}
+const lines = (src, start = 1) => src.split('\n').map((l, i) => { const ind = l.match(/^ */)[0].length; return `<span class="ln" style="--ind:${ind}" data-src="${esc(l.trim())}"><span class="lno">${start + i}</span>${hl(l.slice(ind)) || ' '}</span>`; }).join('');
+
+const $ = id => document.getElementById(id);
+$('cpre').innerHTML = lines(CODE);
+let ln = SETUP.split('\n').length + 3;
+$('plist').innerHTML = `<details id="setup"><summary><b>Setup: generating random bills</b></summary><pre>${lines(SETUP)}</pre></details>` +
+  PROPS.map((p, i) => { const h = `<details data-p="${i}"><summary><b>${esc(p.title)}</b><span class="pill idle" id="pill${i}">not run</span><button class="go" data-run="${i}">Run</button></summary><pre>${lines(p.src, ln)}</pre></details>`; ln += p.src.split('\n').length + 2; return h; }).join('');
+
+function drawPaper(a, res, fresh) {
+  const b = a.b, bad = res.fail && res.fail.who;
+  const items = b.items.map(it => `<div class="it"><span>${esc(it.name)}</span><span>${it.price}p</span></div><div class="who">${it.who.map(p => `<span class="tog">${esc(p)}</span>`).join('')}</div>`).join('') || '<p class="empty">No items</p>';
+  const head = `<tr><th></th>${res.cols.map(c => `<th>${esc(c[0])}</th>`).join('')}</tr>`;
+  const rows = b.people.map(p => `<tr class="${p === bad ? 'bad' : ''}"><td>${esc(p)}</td>${res.cols.map(c => `<td>${esc(c[1].get(p))}${c[0] === 'Exact' ? '' : 'p'}</td>`).join('')}</tr>`).join('');
+  const el = $('paper');
+  el.innerHTML = `<span class="lab">People, in order</span><div class="ppl">${b.people.map(p => `<span class="tog">${esc(p)}</span>`).join('')}</div>
+    <span class="lab">Items</span>${items}<div class="it"><span class="lab">Service</span><span>${b.svc}%</span></div>
+    ${res.then ? `<div class="then">${esc(res.then)}</div>` : ''}<hr><table>${head}${rows}</table>`;
+  if (fresh) { el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); }
+}
+function setStatus(cls, title, sub, pct) {
+  $('status').className = `status ${cls}`;
+  $('st-t').textContent = title; $('st-s').textContent = sub; $('st-b').style.width = `${pct}%`;
+}
+const show = (id, on) => $(id).classList.toggle('off', !on);
+function rhs(which) {
+  const shr = which === 'shr';
+  $('rt-code').classList.toggle('on', !shr); $('rt-shr').classList.toggle('on', shr);
+  $('codepane').hidden = shr; $('after').hidden = !shr; $('code').classList.toggle('shr-on', shr);
+}
+function resetOut() { $('after').querySelector('.slot').hidden = false; $('rt-shr').disabled = true; rhs('code'); $('shr-msg').textContent = ''; $('steps').replaceChildren(); $('fxbox').replaceChildren(); }
+function step(text) { const li = document.createElement('li'); li.textContent = text; $('steps').append(li); $('after').scrollTop = $('after').scrollHeight; }
+const pyStr = s => `'${s}'`;
+function pyRepr(prop, a) {
+  const b = a.b, its = b.items.map(it => `            Item(name=${pyStr(it.name)}, price=${it.price}, shared_by=[${it.who.map(pyStr).join(', ')}]),`);
+  const items = its.length ? `[\n${its.join('\n')}\n        ]` : '[]';
+  const x = prop.extra ? `\n    ${prop.extra.name}=${a.x},` : '';
+  return `Falsifying example: ${prop.name}(\n    bill=Bill(\n        people=[${b.people.map(pyStr).join(', ')}],\n        items=${items},\n        service_percent=${b.svc},\n    ),${x}\n)`;
+}
+function setPill(i, cls, text) { const p = $('pill' + i); p.className = `pill ${cls}`; p.textContent = text; }
+function markLine(i, line) {
+  document.querySelectorAll('#plist .ln.hit').forEach(e => e.classList.remove('hit'));
+  if (line) document.querySelectorAll(`details[data-p="${i}"] .ln`).forEach(e => { if (e.dataset.src === line) e.classList.add('hit'); });
+}
+
+let runId = 0, fast = false, resume = null;
+const EXAMPLES = 1000, EX_MS = 4.5;
+const sleep = ms => fast ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+function falsified(prop, a, res) {
+  const fx = document.createElement('pre'); fx.className = 'fx';
+  fx.innerHTML = `${esc(pyRepr(prop, a))}\n\n<span class="e">&gt;       ${esc(res.fail.line)}\nE       ${esc(res.fail.e)}</span>`;
+  return fx;
+}
+async function play(i) {
+  const me = ++runId, prop = PROPS[i];
+  document.querySelectorAll('#plist .pill.run').forEach(p => { p.className = 'pill idle'; p.textContent = 'not run'; });
+  document.querySelectorAll('#plist details').forEach(d => d.classList.toggle('sel', d.dataset.p === String(i)));
+  const det = document.querySelector(`details[data-p="${i}"]`); det.open = true;
+  $('which').textContent = prop.name; resetOut(); markLine(i, null);
+  setPill(i, 'run', 'running'); $('paper').hidden = false;
+  let shown = 0; fast = false; show('skip', false); show('shrink', false);
+  const t0 = performance.now();
+  for (const ev of engine(prop, Math.floor(Math.random() * 2 ** 31))) {
+    if (me !== runId) return;
+    if (ev.t === 'ex') {
+      const now = performance.now();
+      if (ev.i > EXAMPLES) {
+        setStatus('ok', '1,000 examples passed', 'No failing example found.', 100);
+        setPill(i, 'ok', 'passes');
+        return;
+      }
+      if (ev.res.fail) {
+        drawPaper(ev.a, ev.res, true); markLine(i, ev.res.fail.line);
+        setStatus('bad', `Example ${ev.i} fails`, 'Shrinking controls are on the right.', ev.i / EXAMPLES * 100);
+        setPill(i, 'bad', 'fails');
+        $('shr-msg').textContent = `Example ${ev.i} fails. Shrinking looks for a smaller bill that still fails.`;
+        step(`Example ${ev.i}, as generated`);
+        $('rt-shr').disabled = false; rhs('shr');
+        show('shrink', true);
+        await new Promise(r => resume = r);
+        if (me !== runId) return;
+        show('shrink', false); show('skip', true);
+      } else {
+        if (now - shown >= 500 || ev.i === 1) { drawPaper(ev.a, ev.res, true); shown = now; }
+        setStatus('', `Example ${ev.i} of 1,000`, 'No failures yet.', ev.i / EXAMPLES * 100);
+        const ahead = ev.i * EX_MS - (performance.now() - t0);
+        if (ahead > 0) await sleep(ahead);
+      }
+    } else if (ev.t === 'try') {
+      setStatus('bad', 'Shrinking', `Tried ${ev.tried} smaller bills; ${ev.kept} still fail.`, 100);
+      await sleep(12);
+    } else if (ev.t === 'kept') {
+      drawPaper(ev.a, ev.res, true); markLine(i, ev.res.fail.line);
+      setStatus('bad', 'Shrinking', `Tried ${ev.tried} smaller bills; ${ev.kept} still fail.`, 100);
+      step(ev.label);
+      await sleep(350);
+    } else if (ev.t === 'done') {
+      show('skip', false);
+      drawPaper(ev.a, ev.res, false);
+      setStatus('bad', 'Falsified', `Found on example ${ev.i}, then shrunk in ${ev.kept} steps (${ev.tried} bills tried).`, 100);
+      $('shr-msg').textContent = `Shrunk from example ${ev.i}.`;
+      $('after').querySelector('.slot').hidden = true;
+      $('fxbox').replaceChildren(falsified(prop, ev.a, ev.res));
+      $('after').scrollTop = $('after').scrollHeight;
+    }
+  }
+}
+
+$('plist').addEventListener('click', e => {
+  const b = e.target.closest('[data-run]'); if (!b) return;
+  e.preventDefault(); play(+b.dataset.run);
+});
+$('skip').addEventListener('click', () => { fast = true; });
+$('shrink').addEventListener('click', () => { if (resume) { resume(); resume = null; } });
+$('plist').addEventListener('toggle', e => {
+  if (e.target.open) document.querySelectorAll('#plist details[open]').forEach(d => { if (d !== e.target) d.open = false; });
+}, true);
+PROPS.forEach((_, i) => setPill(i, 'idle', 'not run'));
+setStatus('', 'Ready', 'Run a property on the left.', 0);
+resetOut();
+$('rt-code').addEventListener('click', () => rhs('code'));
+$('rt-shr').addEventListener('click', () => rhs('shr'));
+}
+</script>
+</body>
+</html>
