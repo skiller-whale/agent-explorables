@@ -26,6 +26,9 @@ test("A coach can follow the flag across callers, through CI repair and back to 
     await page.goto(url.href);
     assert.equal(await arrow(), "none");
     await next();
+    assert.equal(await text("#where"), "Flipr");
+    assert.equal(await page.evaluate('document.querySelector("[data-note-focus]").id'), "rollouts");
+    await next();
     assert.notEqual(await arrow(), "none");
     assert.equal(await page.evaluate('document.querySelector("[data-note-focus]").id'), "eta");
     await next();
@@ -39,42 +42,42 @@ test("A coach can follow the flag across callers, through CI repair and back to 
     await page.evaluate('dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))');
     assert.equal(await activeEntry(), "Search Python for the flag literal");
     await next();
-    assert.match(await sourceLine(), /flags\.is_enabled/);
+    assert.match(await sourceLine(), /res = process_order\(order, flipr\.is_enabled\("use_new_processor"\)\)/);
     await next();
     assert.equal(await activeEntry(), "Find callers of process_order");
     await next();
-    assert.match(await sourceLine(), /process_order\(order, use_new\)/);
+    assert.match(await sourceLine(), /process_order\(order, use_new_processor=new_processor\)/);
     await next();
     assert.equal(await activeEntry(), "Second argument at each call");
     await next();
-    assert.match(await sourceLine(), /use_new = True/);
+    assert.match(await sourceLine(), /new_processor = True/);
 
     await next();
     assert.equal(await activeEntry(), "checkout");
     assert.equal(await page.evaluate('document.querySelector("#sources .add")'), null);
     await next();
-    assert.match(await sourceLine(), /return process_order\(order, True\)/);
+    assert.match(await sourceLine(), /res = process_order\(order, use_new_processor=True\)/);
     await next();
-    assert.match(await sourceLine(), /process_order\(order, True\)/);
+    assert.match(await sourceLine(), /process_order\(order, use_new_processor=True\)/);
     assert.equal(await page.evaluate('document.querySelector("#sources figure:first-child .add")'), null);
-    assert.equal((await text("#sources .del")).trim(), "process_order(order, use_new)");
-    assert.match(await text("#sources figure:last-child"), /use_new = True/);
+    assert.equal((await text("#sources .del")).trim(), "process_order(order, use_new_processor=new_processor)");
+    assert.match(await text("#sources figure:last-child"), /new_processor = True/);
     await next();
     assert.equal((await sourceLine()).trim(), "if True:");
     assert.match(await text("#sources figure:first-child"), /def process_order\(order, use_new_processor\)/);
     await next();
     assert.equal(await activeEntry(), "rules.toml");
     assert.match(await text("#activity dd"), /\[\[rules\.filters\]\][\s\S]*at_most = 1/);
-    assert.match(await text("#sources figure:last-child"), /use_new = True/);
+    assert.match(await text("#sources figure:last-child"), /new_processor = True/);
     await next();
     assert.match(await text("#activity-heading"), /^unused-constant codemod$/i);
-    assert.equal((await sourceLine()).trim(), "use_new = True");
+    assert.equal((await sourceLine()).trim(), "new_processor = True");
     assert.equal(await page.evaluate('document.querySelectorAll("#sources .add, #sources .del").length'), 1);
     assert.equal(await page.evaluate('document.querySelector("#source-line").parentElement.classList.contains("del")'), true);
     await next();
     assert.equal(await activeEntry(), "rules.toml");
-    assert.match(await text("#activity dd"), /drop_flag_parameter[\s\S]*drop_flag_argument/);
-    assert.doesNotMatch(await text("#sources figure:last-child"), /\buse_new\b/);
+    assert.match(await text("#activity dd"), /drop_flag_parameter[\s\S]*drop_flag_argument[\s\S]*process_order\(:\[order\], use_new_processor=True\)/);
+    assert.doesNotMatch(await text("#sources figure:last-child"), /\bnew_processor\b/);
     await next();
     assert.equal(await sourceLine(), "def process_order(order):");
     await jump("Keep the reachable branch");
@@ -108,7 +111,7 @@ test("A coach can follow the flag across callers, through CI repair and back to 
 
     // Each link opens the first popup of its stage, including when travelling backwards.
     for (const [phase, title] of Object.entries({
-      select: "The rollout register", trace: "Pick up the queued flag", simplify: "Remove the unused constant",
+      select: "AutoClean", trace: "Pick up the queued flag", simplify: "Remove the unused constant",
       ci: "CI runs the tests", review: "Four independent reviewers", owner: "Human review",
     })) {
       await clickStage(phase);
@@ -117,11 +120,11 @@ test("A coach can follow the flag across callers, through CI repair and back to 
     }
 
     // A shared link must reconstruct the source popup without a preceding click on the tool.
-    await jump("The call in the retry job");
+    await jump("The scheduled order call");
     const sharedUrl = await page.evaluate("location.href");
     await page.goto("about:blank");
     await page.goto(sharedUrl);
-    assert.match(await sourceLine(), /process_order\(order, use_new\)/);
+    assert.match(await sourceLine(), /process_order\(order, use_new_processor=new_processor\)/);
 
     const traceViews = await page.evaluate(`Array.from({ length: explorable.steps }, (_, i) => {
       explorable.go(i);
@@ -131,8 +134,8 @@ test("A coach can follow the flag across callers, through CI repair and back to 
       return ["trace", "simplify"].includes(phase) ? document.getElementById("sources").innerText : "";
     }).filter(Boolean)`);
     for (const view of traceViews) {
-      assert.match(view, /orders\.py[\s\S]*def process_order[\s\S]*def checkout/);
-      assert.match(view, /retries\.py[\s\S]*from orders import process_order[\s\S]*def retry_failed_orders/);
+      assert.match(view, /orders\.py[\s\S]*def process_order[\s\S]*def checkout[\s\S]*if res\.ok:\s+order\.basket\.clear\(\)\s+return res/);
+      assert.match(view, /scheduled_orders\.py[\s\S]*from orders import process_order[\s\S]*def process_scheduled_orders/);
     }
     assert.deepEqual(await page.evaluate("explorable.check()"), []);
     const clipped = await page.evaluate(`Array.from({ length: explorable.steps }, (_, i) => {

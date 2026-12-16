@@ -66,12 +66,15 @@
             <figure>
               <figcaption>orders.py · Search results and enclosing functions</figcaption>
               <pre><code><span class="t-k">def</span> <span class="t-fn">checkout</span>(order):
-    <span class="t-k">return</span> process_order(order, <mark>flags.is_enabled(<span class="t-s">"use_new_processor"</span>)</mark>)
+    res = process_order(order, <mark>flipr.is_enabled(<span class="t-s">"use_new_processor"</span>)</mark>)
+    <span class="t-k">if</span> res.ok:
+        order.basket.clear()
+    <span class="t-k">return</span> res
 
-<span class="t-k">def</span> <span class="t-fn">retry_failed_orders</span>(orders):
-    use_new = <span class="t-k">True</span>
+<span class="t-k">def</span> <span class="t-fn">process_scheduled_orders</span>(orders):
+    new_processor = <span class="t-k">True</span>
     <span class="t-k">for</span> order <span class="t-k">in</span> orders:
-        process_order(order, <mark>use_new</mark>)
+        process_order(order, use_new_processor=<mark>new_processor</mark>)
 
 <span class="t-k">def</span> <span class="t-fn">process_order</span>(order, use_new_processor):
     <span class="t-k">if</span> use_new_processor:
@@ -91,14 +94,17 @@
             <figure>
               <figcaption>orders.py · Call-site diff</figcaption>
               <pre class="diff"><code><span class="line">  <span class="t-k">def</span> <span class="t-fn">checkout</span>(order):</span>
-<span class="line del">-     <span class="t-k">return</span> process_order(order, flags.is_enabled(<span class="t-s">"use_new_processor"</span>))</span>
-<span class="line add">+     <span class="t-k">return</span> process_order(order, <span class="t-k">True</span>)</span>
+<span class="line del">-     res = process_order(order, flipr.is_enabled(<span class="t-s">"use_new_processor"</span>))</span>
+<span class="line add">+     res = process_order(order, use_new_processor=<span class="t-k">True</span>)</span>
+<span class="line">      <span class="t-k">if</span> res.ok:</span>
+<span class="line">          order.basket.clear()</span>
+<span class="line">      <span class="t-k">return</span> res</span>
 <span class="line"></span>
-<span class="line">  <span class="t-k">def</span> <span class="t-fn">retry_failed_orders</span>(orders):</span>
-<span class="line del">-     use_new = <span class="t-k">True</span></span>
+<span class="line">  <span class="t-k">def</span> <span class="t-fn">process_scheduled_orders</span>(orders):</span>
+<span class="line del">-     new_processor = <span class="t-k">True</span></span>
 <span class="line">      <span class="t-k">for</span> order <span class="t-k">in</span> orders:</span>
-<span class="line del">-         process_order(order, use_new)</span>
-<span class="line add">+         process_order(order, <span class="t-k">True</span>)</span></code></pre>
+<span class="line del">-         process_order(order, use_new_processor=new_processor)</span>
+<span class="line add">+         process_order(order, use_new_processor=<span class="t-k">True</span>)</span></code></pre>
             </figure>
             <p class="note">Both callers now pass <code>True</code>, so the agent can remove the flag parameter from <code>process_order</code>.</p>
           </div>
@@ -120,10 +126,13 @@
 <span class="line">      <span class="t-k">else</span>:</span>
 <span class="line">          <span class="t-k">return</span> old_processor.process(order)</span>
 <span class="line">  <span class="t-k">def</span> <span class="t-fn">checkout</span>(order):</span>
-<span class="line del">-     <span class="t-k">return</span> process_order(order, <span class="t-k">True</span>)</span>
-<span class="line add">+     <span class="t-k">return</span> process_order(order)</span>
-<span class="line">  <span class="t-c"># inside the retry loop</span></span>
-<span class="line del">- process_order(order, <span class="t-k">True</span>)</span>
+<span class="line del">-     res = process_order(order, use_new_processor=<span class="t-k">True</span>)</span>
+<span class="line add">+     res = process_order(order)</span>
+<span class="line">      <span class="t-k">if</span> res.ok:</span>
+<span class="line">          order.basket.clear()</span>
+<span class="line">      <span class="t-k">return</span> res</span>
+<span class="line">  <span class="t-c"># inside process_scheduled_orders</span></span>
+<span class="line del">- process_order(order, use_new_processor=<span class="t-k">True</span>)</span>
 <span class="line add">+ process_order(order)</span></code></pre>
             </figure>
           </div>
@@ -217,7 +226,7 @@ config/flag_defaults.yaml
               <figcaption>CodeCourt · Verdicts on this cleanup</figcaption>
               <dl class="record verdicts">
                 <dt>Additions</dt><dd><b class="pass">Pass</b> · Only removes or simplifies code.</dd>
-                <dt>Semantics</dt><dd><b class="pass">Pass</b> · Checkout and retries still use the new processor.</dd>
+                <dt>Semantics</dt><dd><b class="pass">Pass</b> · Both callers still use the new processor. Checkout clears the basket on success.</dd>
                 <dt>Scope</dt><dd><b class="pass">Pass</b> · Only the requested flag is retired.</dd>
                 <dt>Agent artifacts</dt><dd><b class="pass">Pass</b> · No scratch notes in the diff.</dd>
               </dl>
@@ -237,9 +246,12 @@ config/flag_defaults.yaml
     <span class="t-k">return</span> new_processor.process(order)
 
 <span class="t-k">def</span> <span class="t-fn">checkout</span>(order):
-    <span class="t-k">return</span> process_order(order)
+    res = process_order(order)
+    <span class="t-k">if</span> res.ok:
+        order.basket.clear()
+    <span class="t-k">return</span> res
 
-<span class="t-k">def</span> <span class="t-fn">retry_failed_orders</span>(orders):
+<span class="t-k">def</span> <span class="t-fn">process_scheduled_orders</span>(orders):
     <span class="t-k">for</span> order <span class="t-k">in</span> orders:
         process_order(order)</code></pre>
             </figure>

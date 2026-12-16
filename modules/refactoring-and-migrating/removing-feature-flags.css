@@ -40,8 +40,8 @@ h2.label { margin: 0 0 16px; }
 #sources figure { margin: 0; }
 #sources figure + figure { margin-top: 12px; }
 #sources figcaption { margin-bottom: 6px; color: var(--muted); font: 13px var(--mono); }
-#sources pre { padding: 6px 0; font-size: 14px; line-height: 1.55; }
-#sources .l { color: var(--text); }
+#sources pre { padding: 4px 0; font-size: 14px; line-height: 1.35; }
+#sources .l { color: var(--text); min-height: 1lh; }
 #sources .l.add { background-color: color-mix(in srgb, var(--panel2), var(--ok) 18%); }
 #sources .l.del { background-color: color-mix(in srgb, var(--panel2), var(--bad) 18%); }
 #sources .code-text[data-note-focus] { outline: 1px solid var(--hl-edge); }

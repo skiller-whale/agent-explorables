@@ -16,16 +16,20 @@ import { escapeHtml, highlightPython } from "../specs-and-plans/highlight.js";
  */
 /** @typedef {{ title: string, note: Note } & (Queue | Work)} Frame */
 
-const flagLookup = 'flags.is_enabled("use_new_processor")';
+const flagLookup = 'flipr.is_enabled("use_new_processor")';
+const scheduledOrdersPath = "scheduled_orders.py";
 const inlineLookup = `def checkout(order):
--    return process_order(order, ${flagLookup})
-+    return process_order(order, True)`;
+-    res = process_order(order, ${flagLookup})
++    res = process_order(order, use_new_processor=True)
+    if res.ok:
+        order.basket.clear()
+    return res`;
 
-const inlineRetry = `def retry_failed_orders(orders):
-    use_new = True
+const inlineScheduledCall = `def process_scheduled_orders(orders):
+    new_processor = True
     for order in orders:
--        process_order(order, use_new)
-+        process_order(order, True)`;
+-        process_order(order, use_new_processor=new_processor)
++        process_order(order, use_new_processor=True)`;
 
 const inlineCondition = `def process_order(order, use_new_processor):
 -    if use_new_processor:
@@ -34,10 +38,10 @@ const inlineCondition = `def process_order(order, use_new_processor):
     else:
         return old_processor.process(order)`;
 
-const removeUnusedLocal = `def retry_failed_orders(orders):
--    use_new = True
+const removeUnusedLocal = `def process_scheduled_orders(orders):
+-    new_processor = True
     for order in orders:
-        process_order(order, True)`;
+        process_order(order, use_new_processor=True)`;
 
 const removeParameter = `-def process_order(order, use_new_processor):
 +def process_order(order):
@@ -47,12 +51,15 @@ const removeParameter = `-def process_order(order, use_new_processor):
         return old_processor.process(order)`;
 
 const removeCheckoutArgument = `def checkout(order):
--    return process_order(order, True)
-+    return process_order(order)`;
+-    res = process_order(order, use_new_processor=True)
++    res = process_order(order)
+    if res.ok:
+        order.basket.clear()
+    return res`;
 
-const removeRetryArgument = `def retry_failed_orders(orders):
+const removeScheduledArgument = `def process_scheduled_orders(orders):
     for order in orders:
--        process_order(order, True)
+-        process_order(order, use_new_processor=True)
 +        process_order(order)`;
 
 const simplifyBranch = `def process_order(order):
@@ -68,35 +75,35 @@ function sourceVersion(diff, side) {
   return diff.split("\n").filter(line => !line.startsWith(omit)).map(line => line.replace(/^[+-]/, "")).join("\n");
 }
 
-/** @param {string} processOrder @param {string} checkout @param {string} retry */
-function pythonFiles(processOrder, checkout, retry) {
+/** @param {string} processOrder @param {string} checkout @param {string} scheduledOrders */
+function pythonFiles(processOrder, checkout, scheduledOrders) {
   return [
     { path: "orders.py", code: `${processOrder}\n\n${checkout}` },
-    { path: "retries.py", code: `from orders import process_order\n\n${retry}` },
+    { path: scheduledOrdersPath, code: `from orders import process_order\n\n${scheduledOrders}` },
   ];
 }
 
 const processorWithFlag = sourceVersion(inlineCondition, "before");
-const retryWithAlias = sourceVersion(inlineRetry, "before");
-const originalFiles = pythonFiles(processorWithFlag, sourceVersion(inlineLookup, "before"), retryWithAlias);
-const checkoutEdit = pythonFiles(processorWithFlag, inlineLookup, retryWithAlias);
+const scheduledWithAlias = sourceVersion(inlineScheduledCall, "before");
+const originalFiles = pythonFiles(processorWithFlag, sourceVersion(inlineLookup, "before"), scheduledWithAlias);
+const checkoutEdit = pythonFiles(processorWithFlag, inlineLookup, scheduledWithAlias);
 const checkoutWithTrue = sourceVersion(inlineLookup, "after");
-const updatedCheckout = pythonFiles(processorWithFlag, checkoutWithTrue, retryWithAlias);
-const retryEdit = pythonFiles(processorWithFlag, checkoutWithTrue, inlineRetry);
-const retryWithTrue = sourceVersion(inlineRetry, "after");
-const callersInlined = pythonFiles(processorWithFlag, checkoutWithTrue, retryWithTrue);
-const conditionEdit = pythonFiles(inlineCondition, checkoutWithTrue, retryWithTrue);
+const updatedCheckout = pythonFiles(processorWithFlag, checkoutWithTrue, scheduledWithAlias);
+const scheduledEdit = pythonFiles(processorWithFlag, checkoutWithTrue, inlineScheduledCall);
+const scheduledWithTrue = sourceVersion(inlineScheduledCall, "after");
+const callersInlined = pythonFiles(processorWithFlag, checkoutWithTrue, scheduledWithTrue);
+const conditionEdit = pythonFiles(inlineCondition, checkoutWithTrue, scheduledWithTrue);
 const processorWithTrue = sourceVersion(inlineCondition, "after");
-const valuesInlined = pythonFiles(processorWithTrue, checkoutWithTrue, retryWithTrue);
+const valuesInlined = pythonFiles(processorWithTrue, checkoutWithTrue, scheduledWithTrue);
 const unusedLocalEdit = pythonFiles(processorWithTrue, checkoutWithTrue, removeUnusedLocal);
 const unusedLocalRemoved = pythonFiles(processorWithTrue, checkoutWithTrue, sourceVersion(removeUnusedLocal, "after"));
-const parameterEdit = pythonFiles(removeParameter, removeCheckoutArgument, removeRetryArgument);
+const parameterEdit = pythonFiles(removeParameter, removeCheckoutArgument, removeScheduledArgument);
 
 const directCheckout = sourceVersion(removeCheckoutArgument, "after");
-const directRetry = sourceVersion(removeRetryArgument, "after");
-const toolInput = pythonFiles(sourceVersion(simplifyBranch, "before"), directCheckout, directRetry);
-const toolEdit = pythonFiles(simplifyBranch, directCheckout, directRetry);
-const cleanFiles = pythonFiles(sourceVersion(simplifyBranch, "after"), directCheckout, directRetry);
+const directScheduled = sourceVersion(removeScheduledArgument, "after");
+const toolInput = pythonFiles(sourceVersion(simplifyBranch, "before"), directCheckout, directScheduled);
+const toolEdit = pythonFiles(simplifyBranch, directCheckout, directScheduled);
+const cleanFiles = pythonFiles(sourceVersion(simplifyBranch, "after"), directCheckout, directScheduled);
 
 const configDiff = { path: "<repo2>:/config/flag_defaults.yaml", code: `-use_new_processor: true
 show_delivery_eta: false` };
@@ -116,12 +123,15 @@ const reviewDiff = [
 +    return new_processor.process(order)
 
 def checkout(order):
--    return process_order(order, flags.is_enabled("use_new_processor"))
-+    return process_order(order)` },
-  { path: "retries.py", code: `def retry_failed_orders(orders):
--    use_new = True
+-    res = process_order(order, ${flagLookup})
++    res = process_order(order)
+    if res.ok:
+        order.basket.clear()
+    return res` },
+  { path: scheduledOrdersPath, code: `def process_scheduled_orders(orders):
+-    new_processor = True
     for order in orders:
--        process_order(order, use_new)
+-        process_order(order, use_new_processor=new_processor)
 +        process_order(order)` },
   configDiff,
 ];
@@ -131,12 +141,12 @@ const flagSearch = [
   { label: "Search Python for the flag literal", text: '"use_new_processor"\n↳ orders.py · checkout' },
 ];
 const callerSearch = [
-  { label: "Find callers of process_order", text: "orders.py  · checkout\nretries.py · retry_failed_orders" },
-  { label: "Second argument at each call", text: "checkout → Flipr → True\nretry loop → use_new → True" },
+  { label: "Find callers of process_order", text: `orders.py · checkout\n${scheduledOrdersPath} · process_scheduled_orders` },
+  { label: "Second argument at each call", text: "checkout → Flipr → True\nscheduled orders → new_processor → True" },
 ];
 const callerEdits = [
   { label: "checkout", text: `Replace ${flagLookup} with a constant True.` },
-  { label: "retry_failed_orders", text: "Replace use_new with True at the call to process_order." },
+  { label: "process_scheduled_orders", text: "Pass True in place of new_processor." },
 ];
 const conditionStep = [
   { label: "Propagate its value", text: "if use_new_processor:\n  ↓\nif True:" },
@@ -172,7 +182,7 @@ def process_order(order):
 [[rules]]
 name = "drop_flag_argument"
 query = """
-cs process_order(:[order], True)"""
+cs process_order(:[order], use_new_processor=True)"""
 replace_node = "*"
 replace = "process_order(@order)"` },
 ];
@@ -186,13 +196,13 @@ query = """
 replace_node = "if"
 replace = "@body"` };
 /** @type {Entry} */
-const routingPass = { label: "PASS · Checkout and retry tests", text: "Both callers use the new processor.", result: "pass" };
+const routingPass = { label: "PASS · Order processing tests", text: "Both callers use the new processor. Checkout clears the basket on success.", result: "pass" };
 /** @type {Work} */
 const review = {
   phase: "review", files: reviewDiff, heading: "CodeCourt · parallel reviews",
   entries: [
     { label: "PASS · Additions", text: "The edits only remove or simplify code.", result: "pass" },
-    { label: "PASS · Semantics", text: "Checkout and retries still use the new processor.", result: "pass" },
+    { label: "PASS · Semantics", text: "Both callers still use the new processor, and successful checkout clears the basket.", result: "pass" },
     { label: "PASS · Scope", text: "The diff targets only use_new_processor.", result: "pass" },
     { label: "PASS · Agent artifacts", text: "The diff contains no scratch notes.", result: "pass" },
   ],
@@ -210,17 +220,21 @@ function sourceNote(path, line, html, side = "right") {
 
 /** @type {Frame[]} */
 const frames = [
-  { title: "The rollout register", phase: "select",
+  { title: "AutoClean", phase: "select",
     note: { at: "#rollouts", side: "below",
       html: "Follow one flag through Uber’s AutoClean workflow. Use ← and → to step through." } },
 
+  { title: "Flipr", phase: "select",
+    note: { at: "#rollouts", side: "below",
+      html: "Flipr is the production service that knows whether a feature is enabled or not. <br><br> It's used to roll out feature flags and roll them back in case of bugs. <br><br> Eventually new features are 'always on', so the flags become redundant." } },
+
   { title: "Read the rollout", phase: "select",
     note: { at: "#eta", side: "right", only: true,
-      html: "A scheduled job reads Flipr. This delivery estimate is still rolling out, so it stays." } },
+      html: "This delivery estimate is still rolling out and not enabled for everyone." } },
 
   { title: "Find the permanent flag", phase: "select",
     note: { at: "#processor", side: "below",
-      html: "<code>use_new_processor</code> is permanently <code>True</code>, should be removed." } },
+      html: "<code>use_new_processor</code> is permanently <code>True</code>, so we'll queue it for removal." } },
 
   { title: "Queue the permanent value", phase: "select", job: "Queued for cleanup",
     note: { at: "#job", side: "below",
@@ -234,36 +248,36 @@ const frames = [
     entries: flagSearch, note: activityNote(2, "The agent searches the Python files for the flag name.") },
 
   { title: "The flag read in checkout", phase: "trace", files: originalFiles, heading: "Agent and tools",
-    entries: flagSearch, note: sourceNote("orders.py", `return process_order(order, ${flagLookup})`,
+    entries: flagSearch, note: sourceNote("orders.py", `res = process_order(order, ${flagLookup})`,
       "This is one match.") },
 
   { title: "Follow both callers", phase: "trace", files: originalFiles, heading: "Agent and tools",
     entries: callerSearch.slice(0, 1), note: activityNote(1, "The agent now looks up every caller of <code>process_order</code>.") },
 
-  { title: "The call in the retry job", phase: "trace", files: originalFiles, heading: "Agent and tools",
-    entries: callerSearch.slice(0, 1), note: sourceNote("retries.py", "process_order(order, use_new)",
-      "This call uses a constant variable.") },
+  { title: "The scheduled order call", phase: "trace", files: originalFiles, heading: "Agent and tools",
+    entries: callerSearch.slice(0, 1), note: sourceNote(scheduledOrdersPath, "process_order(order, use_new_processor=new_processor)",
+      "This caller passes a local variable to <code>process_order</code>.") },
 
-  { title: "Trace the retry value", phase: "trace", files: originalFiles, heading: "Agent and tools",
+  { title: "Trace the scheduled order value", phase: "trace", files: originalFiles, heading: "Agent and tools",
     entries: callerSearch, note: activityNote(2, "The agent checks which value reaches the second argument at each call.") },
 
-  { title: "The retry job’s local constant", phase: "trace", files: originalFiles, heading: "Agent and tools",
-    entries: callerSearch, note: sourceNote("retries.py", "use_new = True",
-      "The retry job sets <code>use_new</code> to <code>True</code> before the loop. Both callers therefore select the new processor.") },
+  { title: "The scheduled order constant", phase: "trace", files: originalFiles, heading: "Agent and tools",
+    entries: callerSearch, note: sourceNote(scheduledOrdersPath, "new_processor = True",
+      "The job sets its local <code>new_processor</code> variable to <code>True</code>. Both callers select the new processor.") },
 
   { title: "Inline the flag read", phase: "trace", files: originalFiles, heading: "Cleanup agent",
-    entries: callerEdits.slice(0, 1), note: activityNote(1, "The agent can now replace all calls with a constant <code>True</code>.") },
+    entries: callerEdits.slice(0, 1), note: activityNote(1, "The agent can now pass <code>True</code> at both calls.") },
 
   { title: "The checkout edit", phase: "trace", files: checkoutEdit, heading: "Cleanup agent",
-    entries: callerEdits.slice(0, 1), note: sourceNote("orders.py", "+    return process_order(order, True)",
+    entries: callerEdits.slice(0, 1), note: sourceNote("orders.py", "+    res = process_order(order, use_new_processor=True)",
       "Checkout now passes <code>True</code> directly.") },
 
-  // { title: "Inline the retry value", phase: "trace", files: updatedCheckout, heading: "Cleanup agent",
-  //   entries: callerEdits, note: activityNote(2, "The agent inlines <code>True</code> at the retry call.") },
+  // { title: "Inline the scheduled order value", phase: "trace", files: updatedCheckout, heading: "Cleanup agent",
+  //   entries: callerEdits, note: activityNote(2, "The agent inlines <code>True</code> at the scheduled order call.") },
 
-  { title: "The retry edit", phase: "trace", files: retryEdit, heading: "Cleanup agent",
-    entries: callerEdits, note: sourceNote("retries.py", "+        process_order(order, True)",
-      "Both callers now use a constant <code>True</code>. Nothing reads <code>use_new</code> any more.") },
+  { title: "The scheduled order edit", phase: "trace", files: scheduledEdit, heading: "Cleanup agent",
+    entries: callerEdits, note: sourceNote(scheduledOrdersPath, "+        process_order(order, use_new_processor=True)",
+      "Both callers now pass <code>True</code>. The local assignment is unused.") },
 
   // { title: "Propagate the value", phase: "trace", files: callersInlined, heading: "Cleanup agent",
   //   entries: conditionStep, note: activityNote(1, "Inside the function, the agent substitutes the value that every caller supplied.") },
@@ -276,7 +290,7 @@ const frames = [
     entries: unusedLocalRule, note: activityNote(1, "Uber wrote a custom tool, PolyglotPiranha, that gets called via MCP to do codemods. There's no LLMs involved here, these are example of deterministic rules.") },
 
   { title: "The unused assignment", phase: "simplify", files: unusedLocalEdit, heading: "Unused-constant codemod",
-    entries: unusedLocalRule, note: sourceNote("retries.py", "-    use_new = True",
+    entries: unusedLocalRule, note: sourceNote(scheduledOrdersPath, "-    new_processor = True",
       "The codemod deletes the unused variable.") },
 
   { title: "Remove the parameter", phase: "simplify", files: unusedLocalRemoved, heading: "Signature codemod",
@@ -295,7 +309,7 @@ const frames = [
       "<code>if</code> removed.") },
 
   { title: "CI runs the tests", phase: "ci", files: ciRunFiles, heading: "Continuous integration · run 1",
-    entries: [routingPass], note: activityNote(1, "CI runs tests for checkout and retries. Both pass.") },
+    entries: [routingPass], note: activityNote(1, "Tests for checkout and scheduled orders pass.") },
 
   { title: "CI finds a stale default", phase: "ci", files: ciRunFiles, heading: "Continuous integration · run 1",
     entries: [
@@ -325,7 +339,7 @@ const frames = [
     note: activityNote(1, "The additions reviewer checks that every edit removes or simplifies existing code.") },
 
   { ...review, title: "Review semantics",
-    note: activityNote(2, "The semantics reviewer checks that checkout and retries still send orders to the new processor.") },
+    note: activityNote(2, "The semantics reviewer checks order routing and checkout behaviour.") },
 
   { ...review, title: "Review scope",
     note: activityNote(3, "The scope reviewer checks that the diff removes only <code>use_new_processor</code>.") },
