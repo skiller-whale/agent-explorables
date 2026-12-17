@@ -215,7 +215,7 @@ const script = {
       callout: { html: "The same restaurant and the same request as before, this time with OpenSpec.", place: "center" },
       options: [{
         label: "Send",
-        send: `/opsx:explore ${DEPOSITS}`,
+        send: `/openspec-explore ${DEPOSITS}`,
         ops: [
           { stage: 0 },
           { tool: "Read(bookings.py)", file: "bookings.py", show: true },
@@ -237,7 +237,7 @@ I'd go with A, because a booking only records one guest.` },
       options: [{
         label: "Send",
         send: "A.",
-        ops: [{ line: "Whole party, then. Run /opsx:propose when you're ready and I'll write it up as a change.", cls: "say" }],
+        ops: [{ line: "Whole party, then. Run /openspec-propose when you're ready and I'll write it up as a change.", cls: "say" }],
       }],
     },
     {
@@ -245,7 +245,7 @@ I'd go with A, because a booking only records one guest.` },
       title: "Propose",
       options: [{
         label: "Send",
-        send: "/opsx:propose",
+        send: "/openspec-propose",
         ops: [
           { stage: 1 },
           { tool: "Bash(openspec new change add-weekend-deposit)" },
@@ -253,7 +253,7 @@ I'd go with A, because a booking only records one guest.` },
           { tool: `Write(${C1}specs/booking-deposit/spec.md)`, file: `${C1}specs/booking-deposit/spec.md`, to: "p1" },
           { tool: `Write(${C1}design.md)`, file: `${C1}design.md`, to: "p1" },
           { tool: `Write(${C1}tasks.md)`, file: `${C1}tasks.md`, to: "p1" },
-          { line: "I've created the change add-weekend-deposit, with four files. Review them, then run /opsx:apply.", cls: "say" },
+          { line: "I've created the change add-weekend-deposit, with four files. Review them, then run /openspec-apply-change.", cls: "say" },
         ],
       }],
     },
@@ -262,7 +262,7 @@ I'd go with A, because a booking only records one guest.` },
     stop(0, "design.md", `${C1}design.md`, "The <b>design</b> says how the code will do it.", undefined, "*"),
     stop(0, "tasks.md", `${C1}tasks.md`, "The <b>tasks</b> are the checklist the agent works through when it builds the change.", {
       label: "Send",
-      send: "/opsx:apply",
+      send: "/openspec-apply-change",
       ops: [
         { stage: 2 },
         { tool: "Update(bookings.py)", file: "bookings.py", to: "v1", show: true },
@@ -278,7 +278,7 @@ I'd go with A, because a booking only records one guest.` },
     stop(0, "Tasks done", `${C1}tasks.md`, "The agent ticks off each task as it finishes it.", undefined, ["- [x] 1.1", "- [x] 1.2", "- [x] 2.1"]),
     stop(0, "bookings.py", "bookings.py", "The code and tests now do what the spec says.", {
       label: "Send",
-      send: "/opsx:archive",
+      send: "/openspec-archive-change",
       ops: [
         { stage: 3 },
         { tool: "Bash(openspec status --change add-weekend-deposit)" },
@@ -311,7 +311,7 @@ I'd go with A, because a booking only records one guest.` },
       callout: { html: "Five months later, a new requirement has come in.", place: "center" },
       options: [{
         label: "Send",
-        send: `/opsx:explore ${FREE_MONTH}`,
+        send: `/openspec-explore ${FREE_MONTH}`,
         ops: [
           { stage: 0 },
           { tool: "Read(bookings.py)", file: "bookings.py" },
@@ -339,7 +339,7 @@ stays correct as written.` }],
       options: [{
         label: "Send",
         send: "B.",
-        ops: [{ line: "The first booking pays its deposit, then. Run /opsx:propose when you're ready.", cls: "say" }],
+        ops: [{ line: "The first booking pays its deposit, then. Run /openspec-propose when you're ready.", cls: "say" }],
       }],
     },
     {
@@ -347,7 +347,7 @@ stays correct as written.` }],
       title: "Propose",
       options: [{
         label: "Send",
-        send: "/opsx:propose",
+        send: "/openspec-propose",
         ops: [
           { stage: 1 },
           { tool: "Bash(openspec new change add-welcome-membership)" },
@@ -364,7 +364,7 @@ stays correct as written.` }],
       title: "Apply",
       options: [{
         label: "Send",
-        send: "/opsx:apply",
+        send: "/openspec-apply-change",
         ops: [
           { stage: 2 },
           { tool: "Update(guests.py)", file: "guests.py", to: "v2" },
@@ -384,7 +384,7 @@ stays correct as written.` }],
       title: "Archive",
       options: [{
         label: "Send",
-        send: "/opsx:archive",
+        send: "/openspec-archive-change",
         ops: [
           { stage: 3 },
           { tool: "Bash(openspec status --change add-welcome-membership)" },
