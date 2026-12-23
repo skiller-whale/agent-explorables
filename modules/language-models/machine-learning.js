@@ -63,7 +63,7 @@ const steps = [
     note: { html: "<p>Each cell becomes an input neuron.</p><p>Empty is 0, full is 1.</p>", at: "#single .cap", side: "above" } },
   { title: "The weights", state: null, view: { net: "one", calc: true, focus: ["nodes", "edges", "outs", "calc"] },
     note: { html: "<p>In this simple network, every input neuron is connected to every output neuron.</p><p>The output neuron’s value is calculated by multiplying every input neuron’s value by a <strong>weight</strong>, which is a floating point number which might be positive (blue) or negative (red).</p>", at: "#beside", side: "center" } },
-  { title: "The output", state: null, wide: 440, view: { net: "one", focus: ["outs", "bars", "answer"] },
+  { title: "The output", state: null, wide: 500, view: { net: "one", focus: ["outs", "bars", "answer"] },
     note: { html: "<p>Each output neuron represents a symbol, and its value is that symbol’s probability.</p><p>In this case, the network incorrectly believes the input is most likely the divides symbol with a 40% likelihood.</p>", at: "#outs", side: "above" } },
 
   { title: "Training examples", state: null, wide: 330, view: { net: "train", phase: "list", focus: ["queue"] },
