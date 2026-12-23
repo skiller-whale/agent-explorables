@@ -50,6 +50,7 @@ function resolvePath(root, urlPath) {
 async function handleRequest(root, req, res) {
   res.setHeader("Cache-Control", "no-store");
   if ((req.url ?? "").startsWith("/__notes")) return notes(root, req, res);
+  if ((req.url ?? "").startsWith("/__comments")) return comments(root, req, res);
 
   const requested = resolvePath(root, req.url ?? "/");
   if (!requested) {
@@ -110,6 +111,42 @@ async function notes(root, req, res) {
   if (typeof page !== "string" || !Number.isInteger(step) || typeof html !== "string") return json(400, { error: "bad edit" });
   const all = await load(page);
   all[step] = { title, original, html, saved: new Date().toISOString() };
+  await mkdir(dir, { recursive: true });
+  await writeFile(fileFor(page), JSON.stringify(all, null, 2) + "\n");
+  return json(200, { ok: true });
+}
+
+/**
+ * The author's comments on parts of a page, made in edit mode (modules/hooks/comments.js) and saved as a list in
+ * note-edits/<page>.comments.json. GET /__comments?page=<path> reads them; POST /__comments saves or replaces one
+ * with { page, comment } and deletes one with { page, remove: id }.
+ * @param {string} root
+ * @param {import("node:http").IncomingMessage} req
+ * @param {import("node:http").ServerResponse} res
+ */
+async function comments(root, req, res) {
+  const dir = join(root, "note-edits");
+  /** @param {string} page */
+  const fileFor = (page) => join(dir, `${page.replace(/^\/+/, "").replace(/[^\w.-]+/g, "__")}.comments.json`);
+  /** @param {string} page @returns {Promise<{ id: string }[]>} */
+  const load = async (page) => { try { return JSON.parse(await readFile(fileFor(page), "utf8")); } catch { return []; } };
+  const json = (/** @type {number} */ code, /** @type {unknown} */ body) => {
+    res.writeHead(code, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(body));
+  };
+  if (req.method === "GET") {
+    const page = new URL(req.url ?? "", "http://x").searchParams.get("page");
+    return page ? json(200, await load(page)) : json(400, { error: "no page" });
+  }
+  if (req.method !== "POST") return json(405, { error: "GET or POST" });
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const { page, comment, remove } = JSON.parse(body);
+  const id = comment?.id ?? remove;
+  if (typeof page !== "string" || typeof id !== "string") return json(400, { error: "bad comment" });
+  const all = await load(page), i = all.findIndex((c) => c.id === id);
+  if (comment) all.splice(i < 0 ? all.length : i, i < 0 ? 0 : 1, { ...comment, saved: new Date().toISOString() });
+  else if (i >= 0) all.splice(i, 1);
   await mkdir(dir, { recursive: true });
   await writeFile(fileFor(page), JSON.stringify(all, null, 2) + "\n");
   return json(200, { ok: true });

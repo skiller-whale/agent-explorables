@@ -13,6 +13,7 @@
 // With ?edit in the URL (and the page served by tools/serve.mjs), the notes can be typed into: each edit
 // is saved to note-edits/ for Claude to fold into the script, and shown in place of the script's wording
 // until then. Notes stay open while editing, and the arrow keys only move steps from outside a note.
+// The author can also comment on anything on the page: see comments.js, which is only loaded with ?edit.
 //
 // The URL hash is the step, counted from #0 (the introduction). A hash that matches no step starts at the
 // beginning and says so.
@@ -81,6 +82,7 @@
  * @property {(at: number) => void} [panels]  a page without the hooks' panels (no #term, #input or
  *   #reglist) draws its own here, after the diagram and before the note is placed
  * @property {string} [mustNotCover]  that page's own things a note must never cover
+ * @property {string} [inside]  keep notes a margin inside this, rather than just on the screen
  */
 
 /** What can be found wrong with a page, for the tests. */
@@ -126,6 +128,8 @@ export function start(script) {
   let edits = {};
   let saved = ""; // in edit mode, what the nav says about the last save
   let notice = ""; // shown after the step's title until the coach moves, e.g. for a hash that matches no step
+  /** @type {(() => void) | undefined} */
+  let redrawn; // in edit mode, puts the comments' pins back
   let k = 1;
 
   function fit() {
@@ -253,6 +257,7 @@ export function start(script) {
 
     script.panels?.(at);
     place();
+    redrawn?.();
   }
 
   /**
@@ -313,6 +318,7 @@ export function start(script) {
     const covered = (x, y) => obstacles.reduce((a, r) =>
       a + r.wt * Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), 0);
 
+    const frame = script.inside ? box($(script.inside)) : { x: 0, y: 0, w: W, h: H }, edge = script.inside ? 14 : 12;
     /** @type {{ score: number, side: string, x: number, y: number, p: number, across: boolean } | null} */
     let best = null;
     [note.side, ...(note.only ? [] : SIDES.filter((x) => x !== note.side))].forEach((side, si) => {
@@ -324,7 +330,7 @@ export function start(script) {
         const start = pref - size / 2 + d * sgn; // the note's top (or left)
         const x = side === "left" ? t.x - w - g : side === "right" ? t.x + t.w + g : start;
         const y = side === "above" ? t.y - h - g : side === "below" ? t.y + t.h + g : start;
-        if (x < 12 || y < 12 || x + w > W - 12 || y + h > H - 12) continue;
+        if (x < frame.x + edge || y < frame.y + edge || x + w > frame.x + frame.w - edge || y + h > frame.y + frame.h - edge) continue;
         // the pointer has to sit on both the note's edge and the target
         const pLo = Math.max(start + m + tip, lo), pHi = Math.min(start + size - m - tip, hi);
         if (pLo > pHi) continue;
@@ -395,6 +401,7 @@ export function start(script) {
   addEventListener("hashchange", fromHash);
   fit();
   fromHash();
+  if (editing) import("./comments.js").then((m) => { redrawn = m.startComments(() => ({ step: at, title: steps[at].title })); });
   if (editing) fetch(`/__notes?page=${encodeURIComponent(location.pathname)}`).then((r) => r.ok ? r.json() : {}).then((e) => { edits = e; render(); }).catch(() => {});
 
   /**

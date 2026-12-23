@@ -1,0 +1,77 @@
+/* The machine learning explainer: one wide panel, drawn as an SVG at stage size. Builds on
+   conversation.css (the look) and harness.css (the notes). */
+:root { --pos: #6b9bff; --neg: #ff7a66; }
+#main.ml { grid-template-columns: 1fr; }
+#view > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#view text { fill: var(--text); font-family: var(--sans); text-anchor: middle; dominant-baseline: central; }
+#view .cap { fill: var(--muted); font-size: 15px; }
+#view .mono { font: 16px var(--mono); text-anchor: start; white-space: pre; }
+#view .mono .kw { fill: var(--syn-k); } #view .mono .st { fill: var(--syn-s); }
+#bubble { max-width: var(--note, 460px); text-wrap: pretty; }
+
+/* pixel grids */
+.px { fill: #2a313d; } .px.on { fill: var(--text); }
+.pick { cursor: pointer; outline: none; }
+.pick .frame { fill: var(--panel2); stroke: var(--line); stroke-width: 1.5; }
+.pick:hover .frame { stroke: var(--muted); }
+.pick.sel .frame, .pick:focus-visible .frame { stroke: var(--focus); stroke-width: 2.5; }
+
+/* input, process, output */
+.px.key { stroke: var(--q); stroke-width: 3; }
+#proc .branch { display: none; } #proc .branch.on { display: inline; fill: #f0c67422; stroke: #f0c67488; stroke-width: 1.5; }
+.wire { fill: none; stroke: #343b47; stroke-width: 2; }
+.wire.on { stroke: var(--focus); }
+#proc rect { fill: var(--panel2); stroke: var(--muted); stroke-width: 2; }
+#out rect, .answer rect { fill: var(--panel2); stroke: var(--line); stroke-width: 2; }
+#out:not(.full) rect { stroke-dasharray: 6 6; }
+#out.full rect { stroke: var(--focus); }
+
+.given .frame { fill: var(--panel2); stroke: var(--line); stroke-width: 1.5; }
+#sketch path { stroke: var(--muted); stroke-width: 1; opacity: .35; }
+#sketch circle { fill: #3a424f; stroke: var(--panel2); stroke-width: 3; } #sketch .more { fill: var(--muted); stroke: none; }
+#pad { position: absolute; image-rendering: pixelated; cursor: crosshair; touch-action: none; border-radius: 8px; }
+#brain { position: absolute; pointer-events: none; }
+#slider { position: absolute; left: 384px; top: 560px; width: 432px; height: 20px; margin: 0; accent-color: var(--focus); }
+#slider[hidden] { display: none; }
+
+/* the network */
+.part { transition: opacity .3s; }
+.part.dim { opacity: .22; }
+.part.off { display: none; }
+.w { transition: stroke-width .7s, stroke .7s, opacity .3s; }
+#edges.one .w { opacity: .08 !important; } #edges.one .w.hot { opacity: 1 !important; }
+.faded { opacity: .12 !important; } .w.faded { opacity: .04 !important; }
+#outs .o, .block { transition: opacity .3s; }
+.block text { pointer-events: none; }
+#edges.quiet .hit { pointer-events: none; }
+.hit { stroke: transparent; stroke-width: 12; pointer-events: stroke; }
+#tip { display: none; pointer-events: none; } #tip.on { display: inline; }
+#tip rect { fill: #0e1014; stroke: var(--muted); } #view #tip text { font: 15px var(--mono); fill: var(--hot); }
+#view #calc .mono { font-size: 14px; fill: var(--muted); }
+#calc .term { fill: var(--text); } #calc .term.zero { fill: #6b7482; } #calc .sum { fill: var(--text); font-weight: 600; }
+#calc .term.hot { fill: var(--hot); font-weight: 600; }
+.nd { fill: var(--panel2); stroke: var(--muted); stroke-width: 1.5; transition: fill .3s; }
+.nd.on { fill: var(--text); stroke: var(--text); }
+#view .nt { font: 13px var(--mono); fill: var(--muted); } #view .nt.on { fill: var(--bg); }
+.on-out { fill: var(--panel2); stroke: var(--muted); stroke-width: 2; transition: fill .3s; }
+.top .on-out { fill: var(--text); stroke: var(--text); }
+#view .top .os { fill: var(--bg); }
+.track { fill: #232934; }
+.bar { fill: var(--muted); transition: width .5s; } .top .bar { fill: var(--text); }
+#view .pct { font-size: 18px; text-anchor: end; fill: var(--muted); font-variant-numeric: tabular-nums; }
+#view .top .pct { fill: var(--text); font-weight: 600; }
+#view .verdict { font-size: 17px; font-weight: 600; }
+.row.done { opacity: .4; }
+#rows { transition: transform .35s; }
+#here { fill: none; stroke: var(--focus); stroke-width: 2; }
+.btn { cursor: pointer; outline: none; }
+.btn rect { fill: #f0c67414; stroke: #f0c67466; } .btn:hover rect, .btn:focus-visible rect { fill: #f0c67426; stroke: var(--q); }
+#view .btn text { font-size: 15px; }
+#view .sign { font: 600 17px var(--sans); fill: #0e1014; }
+
+/* playing the rest of the training: only the weights and the examples move, so nothing flickers */
+#net.fast .w, #net.fast #rows { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  #view *, #bubble { transition: none !important; animation: none !important; }
+}
